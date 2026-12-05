@@ -5,7 +5,8 @@ Living status doc. Read first, update at every phase boundary. Last updated: <da
 ## Current state
 
 - Repo cut from `InfiniteRoomLabs/template-repo`. Toolchain (`mise.toml`), gate (`mise run check`), CI, LikeC4 architecture workspace, and the Claude Code harness bootstrap are in place; no product code yet.
-- Not yet planned: no `GOAL.md`, no design spec, no phase roadmap.
+- Not yet planned: no `GOAL.md`, no locked design spec, no phase roadmap.
+- A draft design spec exists: `docs/superpowers/specs/2026-12-04-yawta-design.md`, with reference files in `docs/reference/`. It was written before `/new-goal-loop` ran and nothing in it is locked. The template has not been cut yet; the placeholder values are in the spec's Appendix A.
 
 ## Phase ledger
 
@@ -19,7 +20,7 @@ Living status doc. Read first, update at every phase boundary. Last updated: <da
 
 ## Next action
 
-Run `/new-goal-loop <what you are building>` to produce the design spec, `GOAL.md`, and the phase work orders.
+Cut the template (README "Using this template", values in the draft spec's Appendix A), then run `/new-goal-loop <what you are building>` with the draft spec as the design input to produce the locked design spec, `GOAL.md`, and the phase work orders. Settle the spec's open decisions (section 14) first.
 
 ## How to resume in a fresh session
 

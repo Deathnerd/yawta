@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<!-- Behaviour and visual reference for the yawta design spec. Rendered from a plan file; see docs/reference/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample Week</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Plan: phone-first single column, 34rem max. Berry accent on cool lilac-grey; green means "done" and nothing else. Display: Bricolage Grotesque. Body: Atkinson Hyperlegible. */
+:root{--bg:#f3f1f6;--surface:#ffffff;--ink:#1e1929;--muted:#5f5870;--line:#dcd6e4;--accent:#a12d66;--accent-soft:#f5e1ec;--on-accent:#ffffff;--done:#1c7557;--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Atkinson Hyperlegible",Verdana,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16131c;--surface:#201c29;--ink:#eee9f4;--muted:#a69fb6;--line:#37313f;--accent:#f08bb8;--accent-soft:#3b2231;--on-accent:#24101a;--done:#70d1ac}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16131c;--surface:#201c29;--ink:#eee9f4;--muted:#a69fb6;--line:#37313f;--accent:#f08bb8;--accent-soft:#3b2231;--on-accent:#24101a;--done:#70d1ac}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.5 var(--body)}
+main{max-width:34rem;margin:0 auto;padding:1.25rem 1rem 7rem;display:flex;flex-direction:column;gap:1.75rem}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15}
+h2{font-size:1.3rem;font-weight:700}
+h3{font-size:1.12rem;font-weight:700}
+h4{margin:0;font:700 1.05rem/1.25 var(--body)}
+p,dl,dd{margin:0}
+ol,ul{margin:0;padding:0;list-style:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;flex-direction:column;gap:.3rem}
+.eyebrow{font-size:.9rem;font-weight:700;color:var(--accent)}
+h1{font-size:2.4rem;font-weight:800;letter-spacing:-.02em}
+.lede{color:var(--muted)}
+</style>
+<header class="top">
+  <p class="eyebrow">Synthetic sample plan</p>
+  <h1>Sample Week</h1>
+  <p class="lede">Strength on Monday, Wednesday and Friday at 6:00 PM. Walks on Tuesday and Thursday. Weekends are off.</p>
+</header>
+
+<style>
+.today{background:var(--accent);color:var(--on-accent);border-radius:14px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.35rem}
+.today .next{font-weight:700}
+</style>
+<section class="today">
+  <h2 id="today-title">This week</h2>
+  <p id="today-text">Strength on Monday, Wednesday and Friday at 6:00 PM. Walks on Tuesday and Thursday. Weekends are off.</p>
+  <p id="today-next" class="next"></p>
+</section>
+
+<style>
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;padding:.45rem 0;min-height:3.4rem;border-radius:10px;border:2px solid var(--line);background:var(--surface)}
+.day .d{font:700 .92rem var(--display)}
+.day .k{font-size:.74rem;color:var(--muted)}
+.day.today{border-color:var(--accent)}
+.day[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.day[aria-pressed="true"] .k{color:inherit;opacity:.85}
+.day.complete .k::before{content:"\2713\00a0";color:var(--done);font-weight:700}
+.day[aria-pressed="true"].complete .k::before{color:inherit}
+</style>
+<nav class="week" aria-label="Pick a day">
+  <button type="button" class="day" data-day="1" aria-pressed="false"><span class="d">Mon</span><span class="k">Lift</span></button>
+  <button type="button" class="day" data-day="2" aria-pressed="false"><span class="d">Tue</span><span class="k">Walk</span></button>
+  <button type="button" class="day" data-day="3" aria-pressed="false"><span class="d">Wed</span><span class="k">Lift</span></button>
+  <button type="button" class="day" data-day="4" aria-pressed="false"><span class="d">Thu</span><span class="k">Walk</span></button>
+  <button type="button" class="day" data-day="5" aria-pressed="false"><span class="d">Fri</span><span class="k">Lift</span></button>
+  <button type="button" class="day" data-day="6" aria-pressed="false"><span class="d">Sat</span><span class="k">Rest</span></button>
+  <button type="button" class="day" data-day="0" aria-pressed="false"><span class="d">Sun</span><span class="k">Rest</span></button>
+</nav>
+
+<style>
+#plan{display:flex;flex-direction:column;gap:.85rem}
+.plan-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+.count{font-weight:700;color:var(--done);font-variant-numeric:tabular-nums}
+.bar{height:.5rem;border-radius:999px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--done);border-radius:inherit;transition:width .25s}
+.block{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem 1rem .35rem;display:flex;flex-direction:column;gap:.6rem}
+.block.rest{padding-bottom:1rem}
+.block-head{display:flex;flex-direction:column;gap:.3rem}
+.meta{color:var(--muted);font-size:.95rem}
+.setsopt{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-size:.95rem;margin-top:.2rem}
+.opt{min-height:2.5rem;padding:0 .9rem;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:700}
+.opt[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.items{display:flex;flex-direction:column;counter-reset:i}
+.item{counter-increment:i;display:grid;grid-template-columns:1.75rem minmax(0,1fr);column-gap:.5rem;row-gap:.35rem;padding:.85rem 0;border-top:1px solid var(--line)}
+.item::before{content:counter(i);grid-column:1;grid-row:1;font:700 1.05rem/1.25 var(--display);color:var(--muted)}
+.item>*{grid-column:2}
+.item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .6rem}
+.dose{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.cue{color:var(--muted);font-size:.975rem}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.25rem}
+.acts .lbl{font-size:.9rem;color:var(--muted)}
+.set{width:2.75rem;height:2.75rem;border-radius:50%;border:2px solid var(--line);background:transparent;font-weight:700;font-variant-numeric:tabular-nums}
+.check{min-height:2.75rem;padding:0 1.1rem;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:700}
+.set[aria-pressed="true"],.check[aria-pressed="true"]{background:var(--done);border-color:var(--done);color:var(--surface)}
+.timer{min-height:2.75rem;padding:0 1.1rem;border-radius:999px;border:0;background:var(--accent-soft);color:var(--accent);font-weight:700}
+.item.done h4{text-decoration:line-through;text-decoration-color:var(--done);text-decoration-thickness:2px}
+.item.done .cue{opacity:.6}
+</style>
+<section id="plan">
+  <div class="plan-head">
+    <h2 id="plan-title">The plan</h2>
+    <p id="progress-text" class="count"></p>
+  </div>
+  <div class="bar" id="progress-bar" hidden><span id="progress-fill"></span></div>
+
+  <div class="block" data-days="1 3 5">
+    <div class="block-head">
+      <h3>Strength circuit</h3>
+      <p class="meta">About 30 minutes. Rest 1 minute between sets. Tap a circle when you finish a set and a 1-minute rest timer starts.</p>
+      <div class="setsopt" role="group" aria-label="Sets per exercise">
+        <span>Sets per exercise</span>
+        <button type="button" class="opt" data-sets="2" aria-pressed="false">2 (first week)</button>
+        <button type="button" class="opt" data-sets="3" aria-pressed="false">3</button>
+      </div>
+    </div>
+    <ol class="items">
+      <li class="item" data-id="goblet-squat" data-sets="1" data-rest="60">
+        <div class="item-head"><h4>Goblet squat</h4><span class="dose">10-12 reps</span></div>
+        <p class="cue">Hold one weight at your chest. Sit down between your heels and stand back up.</p>
+        <div class="acts"><span class="lbl">Sets done</span><button type="button" class="set" data-n="1" aria-pressed="false" aria-label="Set 1">1</button><button type="button" class="set" data-n="2" aria-pressed="false" aria-label="Set 2">2</button><button type="button" class="set" data-n="3" aria-pressed="false" aria-label="Set 3">3</button></div>
+      </li>
+      <li class="item" data-id="incline-push-up" data-sets="1" data-rest="60">
+        <div class="item-head"><h4>Incline push-up</h4><span class="dose">8-10 reps</span></div>
+        <p class="cue">Hands on a bench or a counter. Keep a straight line from head to heels.</p>
+        <div class="acts"><span class="lbl">Sets done</span><button type="button" class="set" data-n="1" aria-pressed="false" aria-label="Set 1">1</button><button type="button" class="set" data-n="2" aria-pressed="false" aria-label="Set 2">2</button><button type="button" class="set" data-n="3" aria-pressed="false" aria-label="Set 3">3</button></div>
+      </li>
+      <li class="item" data-id="one-arm-row" data-sets="1" data-rest="45">
+        <div class="item-head"><h4>One-arm row</h4><span class="dose">10 reps per side</span></div>
+        <p class="cue">One hand on a bench. Pull the weight to your hip and lower it slowly.</p>
+        <div class="acts"><span class="lbl">Sets done</span><button type="button" class="set" data-n="1" aria-pressed="false" aria-label="Set 1">1</button><button type="button" class="set" data-n="2" aria-pressed="false" aria-label="Set 2">2</button><button type="button" class="set" data-n="3" aria-pressed="false" aria-label="Set 3">3</button></div>
+      </li>
+      <li class="item" data-id="glute-bridge" data-sets="1" data-rest="60">
+        <div class="item-head"><h4>Glute bridge</h4><span class="dose">12-15 reps</span></div>
+        <p class="cue">Lie on your back with knees bent. Lift your hips and pause at the top.</p>
+        <div class="acts"><span class="lbl">Sets done</span><button type="button" class="set" data-n="1" aria-pressed="false" aria-label="Set 1">1</button><button type="button" class="set" data-n="2" aria-pressed="false" aria-label="Set 2">2</button><button type="button" class="set" data-n="3" aria-pressed="false" aria-label="Set 3">3</button></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="block" data-days="1 3 5">
+    <div class="block-head">
+      <h3>Walk after strength</h3>
+    </div>
+    <ol class="items">
+      <li class="item" data-id="walk-10">
+        <div class="item-head"><h4>Easy walk</h4><span class="dose">10 minutes</span></div>
+        <p class="cue">A pace where you can still talk.</p>
+        <div class="acts"><button type="button" class="check" aria-pressed="false">Mark done</button></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="block" data-days="2 4">
+    <div class="block-head">
+      <h3>Walk day</h3>
+      <p class="meta">About 30 minutes in total.</p>
+    </div>
+    <ol class="items">
+      <li class="item" data-id="walk-30">
+        <div class="item-head"><h4>Brisk walk</h4><span class="dose">30 minutes</span></div>
+        <p class="cue">Level ground. A pace where you can still talk.</p>
+        <div class="acts"><button type="button" class="check" aria-pressed="false">Mark done</button></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="block" data-days="1 2 3 4 5">
+    <div class="block-head">
+      <h3>Daily mobility</h3>
+      <p class="meta">About 5 minutes. Any time of day.</p>
+    </div>
+    <ol class="items">
+      <li class="item" data-id="plank">
+        <div class="item-head"><h4>Front plank</h4><span class="dose">2 holds of 20 seconds</span></div>
+        <p class="cue">Elbows under shoulders. Keep breathing.</p>
+        <div class="acts"><button type="button" class="timer" data-secs="20" data-label="Plank hold">Start 20 seconds</button><button type="button" class="check" aria-pressed="false">Mark done</button></div>
+      </li>
+      <li class="item" data-id="cat-cow">
+        <div class="item-head"><h4>Cat-cow</h4><span class="dose">10 reps</span></div>
+        <p class="cue">On hands and knees. Round your back, then arch it, slowly.</p>
+        <div class="acts"><button type="button" class="check" aria-pressed="false">Mark done</button></div>
+      </li>
+      <li class="item" data-id="hip-flexor-stretch">
+        <div class="item-head"><h4>Hip flexor stretch</h4><span class="dose">30 seconds per side</span></div>
+        <p class="cue">Half-kneeling. Shift your hips forward until the front of the hip stretches.</p>
+        <div class="acts"><button type="button" class="timer" data-secs="30" data-label="Hip flexor stretch">Start 30 seconds</button><button type="button" class="check" aria-pressed="false">Mark done</button></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="block rest" data-days="6 0">
+    <h3>Rest day</h3>
+    <p>Rest day. Nothing is scheduled.</p>
+  </div>
+</section>
+
+<style>
+.ref{display:flex;flex-direction:column;gap:.7rem;border-top:2px solid var(--ink);padding-top:.9rem}
+.ref ol{counter-reset:r;display:flex;flex-direction:column;gap:.55rem}
+.ref ol>li{counter-increment:r;display:grid;grid-template-columns:1.75rem minmax(0,1fr)}
+.ref ol>li::before{content:counter(r);font:700 1.05rem/1.45 var(--display);color:var(--accent)}
+.ref ul{display:flex;flex-direction:column;gap:.45rem}
+.ref ul>li{padding-left:1.75rem;position:relative}
+.ref ul>li::before{content:"";position:absolute;left:.4rem;top:.6em;width:.5rem;height:.5rem;border-radius:50%;background:var(--muted)}
+.ref dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem 1rem}
+.ref dt{font-weight:700}
+.ref h3{margin-top:.4rem}
+.note{color:var(--muted);font-size:.95rem}
+.ref b{font-weight:700}
+</style>
+<section class="ref">
+  <h2>Rules</h2>
+  <ol>
+    <li><span><b>First week: do 2 sets, not 3.</b> Sore muscles for a day or two afterward are normal.</span></li>
+    <li><span><b>Pick a weight where the last 2 reps are hard</b> and your form holds. When every set reaches the top rep number, add the smallest weight increase.</span></li>
+    <li><span><b>Breathe out on the hard part</b> of each rep.</span></li>
+  </ol>
+  <p class="note">Repeat this same week for 8 weeks. Only the weights change.</p>
+</section>
+
+<section class="ref">
+  <h2>Leave these out</h2>
+  <ul>
+    <li>Extra exercises that are not on the plan.</li>
+    <li>Training through sharp pain.</li>
+  </ul>
+</section>
+
+<section class="ref">
+  <h2>When you miss a session</h2>
+  <h3>Reasons that count</h3>
+  <ol>
+    <li><span>You are sick or injured.</span></li>
+    <li><span>Travel makes the session impossible.</span></li>
+  </ol>
+  <p>Anything else means you go, even if you only do half the session.</p>
+  <h3>Short version for those days</h3>
+  <p><b>On any day:</b> do the daily mobility block. That still counts.</p>
+</section>
+
+<section class="ref">
+  <h2>Timing</h2>
+  <dl>
+    <dt>Start</dt><dd>6:00 PM on weekdays.</dd>
+    <dt>Backup</dt><dd>7:00 AM, before the day gets busy.</dd>
+  </dl>
+  <p class="note">These times are made up for the sample plan.</p>
+</section>
+
+<section class="ref">
+  <h2>Later, from week 5</h2>
+  <ul>
+    <li>Add a side plank to the daily mobility block.</li>
+    <li>Add 5 minutes to each walk.</li>
+  </ul>
+</section>
+
+</main>
+
+<style>
+.timerbar{position:fixed;left:50%;transform:translateX(-50%);bottom:.75rem;width:min(32rem,calc(100% - 1.5rem));background:var(--ink);color:var(--bg);border-radius:14px;padding:.7rem .8rem .95rem 1.1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.t-main{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap}
+#timer-time{font:800 1.7rem/1 var(--display);font-variant-numeric:tabular-nums}
+#timer-stop{min-height:2.6rem;padding:0 1.1rem;border-radius:999px;border:2px solid currentColor;background:transparent;font-weight:700}
+.t-fill{position:absolute;left:0;bottom:0;height:.3rem;width:0;background:currentColor;opacity:.65}
+</style>
+<div id="timer" class="timerbar" role="timer" hidden>
+  <div class="t-main"><strong id="timer-time">1:00</strong><span id="timer-label">Rest</span></div>
+  <button type="button" id="timer-stop">Stop</button>
+  <span class="t-fill" id="timer-fill"></span>
+</div>
+
+<script>
+(function () {
+  var PLAN = {"id": "sample-week", "setsChoices": [2, 3], "setsDefault": 3, "week": ["rest", "strength", "walk", "strength", "walk", "strength", "rest"], "dayTypes": {"strength": {"label": "Lift", "summary": "Strength circuit, then a 10-minute easy walk. Start at 6:00 PM, done by 6:45 PM.", "start": "18:00"}, "walk": {"label": "Walk", "summary": "30-minute brisk walk. Start at 6:00 PM, done by 6:30 PM.", "start": "18:00"}, "rest": {"label": "Rest", "summary": "Rest day. Nothing is scheduled.", "start": null}}};
+  var KEY = 'yawta-reference-v1:' + PLAN.id;
+  var NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var store = { sets: PLAN.setsDefault, days: {} };
+
+  function validSets(v) { return PLAN.setsChoices.indexOf(v) > -1 ? v : PLAN.setsDefault; }
+
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        store.sets = validSets(parsed.sets);
+        if (parsed.days && typeof parsed.days === 'object') store.days = parsed.days;
+      }
+    }
+  } catch (e) {}
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  var now = new Date();
+  var today = now.getDay();
+  var selected = today;
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // Date of weekday d inside the current Monday-to-Sunday week.
+  function dateKey(d) {
+    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    t.setDate(t.getDate() - ((today + 6) % 7) + ((d + 6) % 7));
+    return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+  }
+
+  // The page keeps only this week's check marks. The app keeps history instead.
+  var keep = {};
+  for (var w = 0; w < 7; w++) keep[dateKey(w)] = true;
+  Object.keys(store.days).forEach(function (k) { if (!keep[k]) delete store.days[k]; });
+
+  var blocks = Array.prototype.slice.call(document.querySelectorAll('#plan [data-days]'));
+  var dayButtons = Array.prototype.slice.call(document.querySelectorAll('.day'));
+  var optButtons = Array.prototype.slice.call(document.querySelectorAll('.opt'));
+  var planTitle = document.getElementById('plan-title');
+  var progressText = document.getElementById('progress-text');
+  var progressBar = document.getElementById('progress-bar');
+  var progressFill = document.getElementById('progress-fill');
+  var todayTitle = document.getElementById('today-title');
+  var todayText = document.getElementById('today-text');
+  var todayNext = document.getElementById('today-next');
+
+  function dayType(d) { return PLAN.dayTypes[PLAN.week[d]]; }
+  function fmtTime(hhmm) {
+    var p = hhmm.split(':');
+    var h = +p[0];
+    return (h % 12 === 0 ? 12 : h % 12) + ':' + p[1] + ' ' + (h < 12 ? 'AM' : 'PM');
+  }
+  function nextSession() {
+    for (var i = 1; i <= 7; i++) {
+      var d = (today + i) % 7;
+      var t = dayType(d);
+      if (t.start) return 'Next session: ' + NAMES[d] + ' at ' + fmtTime(t.start) + ', ' + t.label + '.';
+    }
+    return '';
+  }
+
+  function blockHas(block, d) {
+    return (' ' + block.getAttribute('data-days') + ' ').indexOf(' ' + d + ' ') > -1;
+  }
+  function itemsFor(d) {
+    var out = [];
+    blocks.forEach(function (b) {
+      if (blockHas(b, d)) {
+        Array.prototype.forEach.call(b.querySelectorAll('.item'), function (i) { out.push(i); });
+      }
+    });
+    return out;
+  }
+  function target(item) { return item.hasAttribute('data-sets') ? store.sets : 1; }
+  function val(d, item) {
+    var day = store.days[dateKey(d)] || {};
+    return day[item.getAttribute('data-id')] || 0;
+  }
+  function isDone(d, item) { return val(d, item) >= target(item); }
+  function setVal(d, item, v) {
+    var k = dateKey(d);
+    if (!store.days[k]) store.days[k] = {};
+    store.days[k][item.getAttribute('data-id')] = v;
+    save();
+  }
+
+  function renderToday() {
+    todayTitle.textContent = 'Today is ' + NAMES[today];
+    todayText.textContent = dayType(today).summary;
+    var items = itemsFor(today);
+    if (!items.length) {
+      todayNext.textContent = nextSession();
+      return;
+    }
+    var next = null;
+    for (var i = 0; i < items.length; i++) {
+      if (!isDone(today, items[i])) { next = items[i]; break; }
+    }
+    todayNext.textContent = next
+      ? 'Next up: ' + next.querySelector('h4').textContent + '.'
+      : 'Everything is done for today.';
+  }
+
+  function render() {
+    dayButtons.forEach(function (b) {
+      var d = +b.getAttribute('data-day');
+      var items = itemsFor(d);
+      var all = items.length > 0 && items.every(function (i) { return isDone(d, i); });
+      b.setAttribute('aria-pressed', d === selected ? 'true' : 'false');
+      b.classList.toggle('today', d === today);
+      b.classList.toggle('complete', all);
+    });
+
+    optButtons.forEach(function (b) {
+      b.setAttribute('aria-pressed', +b.getAttribute('data-sets') === store.sets ? 'true' : 'false');
+    });
+
+    blocks.forEach(function (b) { b.hidden = !blockHas(b, selected); });
+
+    planTitle.textContent = selected === today ? "Today's plan" : NAMES[selected] + "'s plan";
+
+    var items = itemsFor(selected);
+    var done = 0;
+    items.forEach(function (item) {
+      var v = val(selected, item);
+      var finished = isDone(selected, item);
+      if (finished) done++;
+      item.classList.toggle('done', finished);
+      Array.prototype.forEach.call(item.querySelectorAll('.set'), function (s) {
+        var n = +s.getAttribute('data-n');
+        s.hidden = n > store.sets;
+        s.setAttribute('aria-pressed', n <= v ? 'true' : 'false');
+      });
+      var c = item.querySelector('.check');
+      if (c) {
+        c.setAttribute('aria-pressed', v >= 1 ? 'true' : 'false');
+        c.textContent = v >= 1 ? 'Done \u2713' : 'Mark done';
+      }
+    });
+
+    if (items.length) {
+      progressBar.hidden = false;
+      progressText.textContent = done + ' of ' + items.length + ' done';
+      progressFill.style.width = (done / items.length * 100) + '%';
+    } else {
+      progressBar.hidden = true;
+      progressText.textContent = '';
+    }
+
+    renderToday();
+  }
+
+  // Timer: one countdown at a time, shown in the bar at the bottom.
+  var bar = document.getElementById('timer');
+  var timeEl = document.getElementById('timer-time');
+  var labelEl = document.getElementById('timer-label');
+  var fillEl = document.getElementById('timer-fill');
+  var tEnd = 0, tTotal = 0, tLabel = '', tInt = null, tRun = 0;
+
+  function stopTimer() {
+    if (tInt) { clearInterval(tInt); tInt = null; }
+    bar.hidden = true;
+  }
+  function tick() {
+    var left = tEnd - Date.now();
+    if (left <= 0) {
+      if (tInt) { clearInterval(tInt); tInt = null; }
+      timeEl.textContent = '0:00';
+      labelEl.textContent = tLabel + ' finished';
+      fillEl.style.width = '100%';
+      try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
+      var run = tRun;
+      setTimeout(function () { if (run === tRun) stopTimer(); }, 4000);
+      return;
+    }
+    var s = Math.ceil(left / 1000);
+    timeEl.textContent = Math.floor(s / 60) + ':' + pad(s % 60);
+    labelEl.textContent = tLabel;
+    fillEl.style.width = (100 - left / tTotal * 100) + '%';
+  }
+  function startTimer(secs, label) {
+    tRun++;
+    tTotal = secs * 1000;
+    tEnd = Date.now() + tTotal;
+    tLabel = label;
+    bar.hidden = false;
+    if (tInt) clearInterval(tInt);
+    tInt = setInterval(tick, 200);
+    tick();
+  }
+  document.getElementById('timer-stop').addEventListener('click', function () { tRun++; stopTimer(); });
+
+  document.querySelector('.week').addEventListener('click', function (e) {
+    var b = e.target.closest('.day');
+    if (!b) return;
+    selected = +b.getAttribute('data-day');
+    render();
+  });
+
+  document.getElementById('plan').addEventListener('click', function (e) {
+    var opt = e.target.closest('.opt');
+    if (opt) {
+      store.sets = validSets(+opt.getAttribute('data-sets'));
+      save();
+      render();
+      return;
+    }
+    var timerBtn = e.target.closest('.timer');
+    if (timerBtn) {
+      startTimer(+timerBtn.getAttribute('data-secs'), timerBtn.getAttribute('data-label'));
+      return;
+    }
+    var item = e.target.closest('.item');
+    if (!item) return;
+    var setBtn = e.target.closest('.set');
+    if (setBtn) {
+      var n = +setBtn.getAttribute('data-n');
+      var cur = val(selected, item);
+      var nv = cur === n ? n - 1 : n;
+      setVal(selected, item, nv);
+      var rest = +item.getAttribute('data-rest');
+      if (nv > cur && rest > 0) startTimer(rest, 'Rest');
+      render();
+      return;
+    }
+    if (e.target.closest('.check')) {
+      setVal(selected, item, val(selected, item) >= 1 ? 0 : 1);
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
