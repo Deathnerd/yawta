@@ -20,12 +20,12 @@ v1.0.0 is done when all of these hold:
 
 1. A signed APK is published on this repo's GitHub Releases by the pipeline, and it installs over the previous release without losing data.
 2. The app shows an imported plan: today's session, the week, every block and item, and the notes.
-3. Set and check tracking persists across restarts, updates, and reboots.
+3. Set and check tracking, and the tracked values of each session (weight, speed, incline, heart rate, or whatever the plan defines), persist across restarts, updates, and reboots and can be read back in a log.
 4. Rest and hold timers alert the user when the phone is locked or the app is in the background.
 5. A reminder notification arrives before each scheduled session.
 6. The gate (`mise run check`) is green with unit, integration, and end-to-end layers, and a pull request cannot merge into `main` unless the CI copy of the gate passes.
 
-Not in v1: accounts, network access, sync, a plan editor, multiple active plans, charts or history screens, a weight log, a home screen widget, Health Connect, Wear OS, Play Store distribution, other platforms. Section 16 lists what is planned for later.
+Not in v1: accounts, network access, sync, a plan editor, multiple active plans, charts and trend screens, a home screen widget, Health Connect, Wear OS, Play Store distribution, other platforms. Section 16 lists what is planned for later.
 
 ## 2. Constraints
 
@@ -59,7 +59,7 @@ Not in v1: accounts, network access, sync, a plan editor, multiple active plans,
 
 Terms: a plan has day types; the week maps each weekday to one day type; a day type lists blocks; a block lists items. An item is either `sets` (N circles) or `check` (one toggle). Section 5 defines the file format.
 
-- F-01 App shell. Bottom navigation with three destinations: Plan (start), Notes, Settings. While a timer is active, a timer bar sits above the navigation bar on every destination.
+- F-01 App shell. Bottom navigation with four destinations: Plan (start), Log, Notes, Settings. While a timer is active, a timer bar sits above the navigation bar on every destination.
 - F-02 Week model. The current week is Monday to Sunday containing today's local date. `selectedDay` is today on cold start and resets to today whenever the local date changes. The user can select any day of the current week. The selection is not persisted.
 - F-03 Header and today card. The header shows the plan name, tagline, and summary. The today card shows "Today is <weekday>", the day type's summary, and one more line: when today has items, "Next up: <name of the first item of today that is not done, in plan order>." or "Everything is done for today."; when today has no items, "Next session: <weekday> at <start time>, <day type label>." for the first of the next seven days whose day type has a session, or nothing when no day type has a session.
 - F-04 Week strip. Seven buttons, Monday to Sunday, each with the short weekday name and the day type label. States: today (accent outline), selected (inverted colors), complete (check glyph) when the day has at least one item and all are done. Tapping selects the day.
@@ -78,12 +78,14 @@ Terms: a plan has day types; the week maps each weekday to one day type; a day t
 - F-17 Persistence. Progress is keyed by plan id, ISO local date, and item id, and is never pruned in v1. It survives restarts, updates, and reboots.
 - F-18 Accessibility. Touch targets are at least 48dp. Set circles announce "Set 2 of 3, done". Week buttons announce "Monday, Legs, today, complete". Text scales to font scale 2.0 without clipping or overlap. No meaning is carried by color alone. Start and end paddings are used so right-to-left layouts work.
 - F-19 Theme. Light and dark themes from the tokens in section 8, following the system setting.
+- F-20 Tracked values. An item may define up to four tracked fields in the plan (`track`): for example weight on a sets item, or speed, incline, and heart rate on a walk. Each field renders under the item as a labelled number input with its unit; a field with a `step` also gets minus and plus buttons. The value shown for a date is, in order: the value stored for that date; else, unless the field says `carry: false`, the most recent value stored on an earlier date; else the field's `start`; else empty. A shown value is written to the day (so it enters the log) when the user edits it, or when the item gains a set or is marked done on that day; fields with `carry: false` are only ever written by an edit. Clearing an input removes the stored value. Under the inputs one line reads "Last time: <value> <unit> on <date>." for the first field, or says that no earlier session is logged. Values are non-negative numbers below 100000, shown with at most two decimals.
+- F-21 Log. A screen listing every date that has any progress or tracked value, newest first, for the active plan. Each entry shows the date and one line per item: name, tracked values with units, and sets done or "not marked done". The list loads lazily and is read-only in v1; values are corrected by selecting the day on the Plan screen when it is in the current week.
 
 ## 5. Plan file format v1
 
 The structural rules are in `docs/reference/plan.schema.json` (JSON Schema 2020-12). `docs/reference/sample.plan.json` is a valid instance and is the content of the bundled sample; a test keeps the bundled asset byte-identical to it.
 
-Top level: `schemaVersion` (always 1), `id`, `name`, optional `tagline` and `summary`, optional `setsOption`, optional `defaultRestSeconds`, optional `reminderLeadMinutes`, `week`, `dayTypes`, `blocks`, optional `notes`. Unknown properties are rejected at every level. Times are 24-hour `HH:mm` local times and are displayed in the device's 12 or 24 hour format.
+An item may carry `track`, a list of tracked fields: `key`, `label`, optional `unit`, optional `start` value, optional `step`, optional `carry` (default true). Top level: `schemaVersion` (always 1), `id`, `name`, optional `tagline` and `summary`, optional `setsOption`, optional `defaultRestSeconds`, optional `reminderLeadMinutes`, `week`, `dayTypes`, `blocks`, optional `notes`. Unknown properties are rejected at every level. Times are 24-hour `HH:mm` local times and are displayed in the device's 12 or 24 hour format.
 
 Semantic rules on top of the schema:
 
@@ -95,6 +97,7 @@ Semantic rules on top of the schema:
 - V-06 A block is not listed twice in one day type (also in the schema as `uniqueItems`).
 - V-07 At most 200 items in the plan.
 - V-08 The file is at most 262144 bytes of UTF-8. A leading byte order mark is tolerated and stripped.
+- V-09 Tracked field keys are unique within an item.
 
 The validator collects up to 20 errors, each with a JSON pointer path and a rule id, and never throws on hostile input (depth, size, and type errors are reported as validation errors). A file with any other `schemaVersion` is rejected with a message that names the supported version. A future version 2 adds a migration, not a second parser path in the UI.
 
@@ -105,14 +108,15 @@ All state lives in app-private storage.
 | Store | Form | Content |
 |---|---|---|
 | Plan store | File `files/plan/active.json`, written by rename | The imported plan text exactly as validated. Absent means the bundled sample is active. |
-| Progress store | DataStore, JSON | `{ "version": 1, "plans": { "<planId>": { "<yyyy-MM-dd>": { "<itemId>": <count> } } } }` |
+| Progress store | DataStore, JSON | `{ "version": 1, "plans": { "<planId>": { "<yyyy-MM-dd>": { "items": { "<itemId>": <count> }, "values": { "<itemId>": { "<fieldKey>": <number> } } } } } }` |
 | Settings store | DataStore, JSON | Reminders enabled, lead minutes, timer sound enabled, sets choice per plan id, whether the reminder prompt was shown |
 | Timer store | DataStore, JSON | The active timer or none: label, duration, end as monotonic elapsed time, the boot count when it started |
 
 - Counts read from the progress store are clamped to 0..10; a corrupt negative or huge value never reaches the UI.
 - Each DataStore has a corruption handler that resets that store to defaults and raises a one-shot message "Saved data was unreadable and has been reset". A corrupt store never crash-loops the app.
 - A corrupt or invalid `active.json` falls back to the sample plan with the same message; the bad file is kept as `active.json.bad` for inspection and overwritten by the next import.
-- Size: about ten integers per day. No pruning in v1.
+- Tracked values read from the progress store are dropped unless they are finite numbers from 0 up to 100000.
+- Size: about twenty numbers per day. No pruning in v1.
 - Backup (D-6): the four stores take part in Android device-to-device transfer and cloud backup.
 
 ## 7. Android integration
@@ -344,7 +348,7 @@ Proposed; the planning session may merge or split phases. Every phase from 2 on 
 | 2 | `release-and-enforcement` | Signing config, `release.yml`, changelog script, rulesets and apply script, `docs/release.md`, MT-001 | v0.1.0 published by the pipeline and installed; a pull request with a failing test is shown to be unmergeable | v0.1.0 | `releases` |
 | 3 | `plan-view` | Plan model, parser, validator, week calendar, bundled sample, read-only Plan and Notes screens, theme and fonts | F-02 to F-06 (no interaction), F-12, F-19 | v0.2.0 | `yawta.domain`, `yawta.planStore` |
 | 4 | `plan-import` | Settings plan section, picker and share import, error and confirm flows, sample banner | F-13 plan part, F-14; the owner imports a private plan on the device | v0.3.0 | `android` |
-| 5 | `tracking` | Reducers, progress and settings stores, sets and check interaction, progress, next up, week completion, sets option, rollover | F-03, F-07, F-08, F-11, F-16, F-17 | v0.4.0 | `yawta.stateStore` |
+| 5 | `tracking` | Reducers, progress and settings stores, sets and check interaction, progress, next up, week completion, sets option, rollover, tracked values with carry-forward, Log screen | F-03, F-07, F-08, F-11, F-16, F-17, F-20, F-21 | v0.4.0 | `yawta.stateStore` |
 | 6 | `timers` | Timer state and bar, timer store, end alarm, running and finished notifications, permission flow, sound setting | F-09, F-10 | v0.5.0 | `yawta.alerts` and its two relationships with `android` |
 | 7 | `reminders` | Next reminder computation, scheduling, system event receiver, reminder settings and prompt, MT-002 to MT-004 | F-15, F-13 reminder part | v0.6.0 | none (new behaviour inside `yawta.alerts`) |
 | 8 | `hardening` | Accessibility pass, backup rules, About screen, user docs (install, update, write a plan file), all manual tests run | Section 1 success criteria all hold | v1.0.0 | none |
@@ -373,13 +377,13 @@ Proposed; the planning session may merge or split phases. Every phase from 2 on 
 - R-6 The required check is the job name `check`. Renaming or splitting the job needs the ruleset file changed and re-applied after the new name exists on `main`.
 - R-7 The template's placeholder grep cannot come back empty (Appendix A).
 - R-8 Screenshots and recordings in pull requests and docs use the sample plan only (C-1).
-- R-9 The reference page keeps one static copy of each block and prunes progress to the current week; the app renders per-day lists and keeps history.
+- R-9 The reference page keeps one static copy of each block, prunes progress to the current week, and predates tracked values (F-20, F-21); the app renders per-day lists, keeps history, and implements both.
 - R-10 Minor and patch numbers are capped at 999 by the version code formula.
 - R-11 Phases 1 and 2 build pipeline before product. That is deliberate: every later phase ships through the same path.
 
 ## 16. Later
 
-1. Weight log per exercise with the last used weight shown beside the sets, and a hint when every set reached the top of the rep range.
+1. Trends over the log (charts per tracked field), a hint when every set reached the top of the rep range, and log export.
 2. Home screen widget with today's session and next up.
 3. Health Connect: write a session when a day is completed.
 4. External signals in the reminder, such as how busy the venue is right now. This is the first feature that needs network access and revisits C-2.
@@ -405,8 +409,9 @@ Proposed; the planning session may merge or split phases. Every phase from 2 on 
 
 ## Appendix B. Test seeds by tag
 
-- happy: tapping circle 1 from 0 gives 1 and requests the rest timer; the last circle makes the item done; day progress counts done items; next up skips done items; a day with all items done is complete in the week strip; the sample plan parses and validates; the next reminder is today when now is before start minus lead; an import replaces the plan and keeps old progress.
+- happy: a tracked field shows its start value on the first day, the stored value on that day, and the last earlier value on a later day; completing a set writes the shown weight into the day; the log lists days newest first; tapping circle 1 from 0 gives 1 and requests the rest timer; the last circle makes the item done; day progress counts done items; next up skips done items; a day with all items done is complete in the week strip; the sample plan parses and validates; the next reminder is today when now is before start minus lead; an import replaces the plan and keeps old progress.
 - sad: a week key is missing; a day type or block reference is unknown; item ids repeat; `setsOption` is missing while sets items exist; `schemaVersion` is 2; the file is empty or not JSON; the import is cancelled; notifications are denied so nothing is scheduled; exact alarms are not permitted so the inexact fallback is used.
 - raging: a 5 MB file; nesting 100000 levels deep; 10000 items; strings with control characters, direction overrides, or lone surrogates (written as escapes in fixtures); negative or overflowing numbers; a progress store holding counts of -5 and 2147483647; a store file replaced with random bytes; 1000 timer starts in a row leave exactly one alarm and one notification; the clock is set back an hour while a timer runs; a share intent with a URI the app cannot read.
 - edge: Monday 00:00:00 and Sunday 23:59:59 fall in the right week; a week that spans the year end; 29 February; the first day of daylight saving time when the reminder time does not exist; the last day when it occurs twice; lead 0; a session at 00:00 with a 30 minute lead puts the reminder on the previous calendar day but it still describes the session's day; one day type on all seven days; a day with a session and no items; a single sets choice of 1; rest of 0 seconds; a 1 second timer; font scale 2.0 at 320dp width; a time zone change while a timer runs.
+- edge and sad for tracked values: `carry: false` never pre-fills and is never written without an edit; clearing an input removes the value and the earlier value shows again; a field with no `start` and no history is empty; a typed negative number, text, or 1e9 is rejected and the stored value is unchanged; a plan import that renames a field key keeps the old values in the store without showing them.
 - corner: daylight saving change together with a lead that crosses midnight; a plan import while a timer runs and a reminder is pending; date rollover with the app open and a timer active; the process dies between writing the new plan file and rescheduling the reminder; the sets option drops from 3 to 2 while items hold a count of 2, which makes them done without rewriting anything.
