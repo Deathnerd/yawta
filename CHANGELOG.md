@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Draft yawta design spec (`docs/superpowers/specs/2026-12-04-yawta-design.md`): behaviour, plan file format, Android integration, test strategy, CI/CD, phase roadmap, and open decisions; input for `/new-goal-loop`, nothing locked
+- Draft spec and plan format: tracked values per item (`track`: weight, speed, incline, heart rate, or any field the plan defines) with carry-forward from the last session, and a Log screen (F-20, F-21, V-09)
 - Reference files in `docs/reference/`: plan file JSON Schema, a synthetic sample plan, and the web reference page rendered from it
 - `TESTING.md` `## Manual tests`: live checks the suite must never run go in `<testdir>/manual/` in the agent-ops `manual-test` format and run at release (release-prep Step 4a); the active count is tracked debt
 - `mise.toml` as the single toolchain entry point, with a `check` task and a language-agnostic gate skeleton (`scripts/check.sh`) that ends in a dirty-tree banner

@@ -7,8 +7,14 @@
   "setsOption": {
     "label": "Sets per exercise",
     "choices": [
-      { "value": 2, "label": "2 (first week)" },
-      { "value": 3, "label": "3" }
+      {
+        "value": 2,
+        "label": "2 (first week)"
+      },
+      {
+        "value": 3,
+        "label": "3"
+      }
     ],
     "default": 3
   },
@@ -27,14 +33,27 @@
     "strength": {
       "label": "Lift",
       "summary": "Strength circuit, then a 10-minute easy walk. Start at 6:00 PM, done by 6:45 PM.",
-      "blocks": ["strength-circuit", "cooldown-walk", "daily-mobility"],
-      "session": { "start": "18:00", "end": "18:45" }
+      "blocks": [
+        "strength-circuit",
+        "cooldown-walk",
+        "daily-mobility"
+      ],
+      "session": {
+        "start": "18:00",
+        "end": "18:45"
+      }
     },
     "walk": {
       "label": "Walk",
       "summary": "30-minute brisk walk. Start at 6:00 PM, done by 6:30 PM.",
-      "blocks": ["walk-day", "daily-mobility"],
-      "session": { "start": "18:00", "end": "18:30" }
+      "blocks": [
+        "walk-day",
+        "daily-mobility"
+      ],
+      "session": {
+        "start": "18:00",
+        "end": "18:30"
+      }
     },
     "rest": {
       "label": "Rest",
@@ -53,14 +72,32 @@
           "name": "Goblet squat",
           "dose": "10-12 reps",
           "cue": "Hold one weight at your chest. Sit down between your heels and stand back up.",
-          "kind": "sets"
+          "kind": "sets",
+          "track": [
+            {
+              "key": "weight",
+              "label": "Weight",
+              "unit": "lbs",
+              "start": 20,
+              "step": 5
+            }
+          ]
         },
         {
           "id": "incline-push-up",
           "name": "Incline push-up",
           "dose": "8-10 reps",
           "cue": "Hands on a bench or a counter. Keep a straight line from head to heels.",
-          "kind": "sets"
+          "kind": "sets",
+          "track": [
+            {
+              "key": "weight",
+              "label": "Weight",
+              "unit": "lbs",
+              "start": 0,
+              "step": 5
+            }
+          ]
         },
         {
           "id": "one-arm-row",
@@ -68,14 +105,32 @@
           "dose": "10 reps per side",
           "cue": "One hand on a bench. Pull the weight to your hip and lower it slowly.",
           "kind": "sets",
-          "restSeconds": 45
+          "restSeconds": 45,
+          "track": [
+            {
+              "key": "weight",
+              "label": "Weight",
+              "unit": "lbs per hand",
+              "start": 15,
+              "step": 5
+            }
+          ]
         },
         {
           "id": "glute-bridge",
           "name": "Glute bridge",
           "dose": "12-15 reps",
           "cue": "Lie on your back with knees bent. Lift your hips and pause at the top.",
-          "kind": "sets"
+          "kind": "sets",
+          "track": [
+            {
+              "key": "weight",
+              "label": "Weight",
+              "unit": "lbs",
+              "start": 0,
+              "step": 5
+            }
+          ]
         }
       ]
     },
@@ -87,7 +142,29 @@
           "name": "Easy walk",
           "dose": "10 minutes",
           "cue": "A pace where you can still talk.",
-          "kind": "check"
+          "kind": "check",
+          "track": [
+            {
+              "key": "speed",
+              "label": "Speed",
+              "unit": "mph",
+              "start": 2.5,
+              "step": 0.1
+            },
+            {
+              "key": "incline",
+              "label": "Incline",
+              "unit": "%",
+              "start": 0,
+              "step": 0.5
+            },
+            {
+              "key": "heart-rate",
+              "label": "Heart rate",
+              "unit": "bpm",
+              "carry": false
+            }
+          ]
         }
       ]
     },
@@ -100,7 +177,29 @@
           "name": "Brisk walk",
           "dose": "30 minutes",
           "cue": "Level ground. A pace where you can still talk.",
-          "kind": "check"
+          "kind": "check",
+          "track": [
+            {
+              "key": "speed",
+              "label": "Speed",
+              "unit": "mph",
+              "start": 3,
+              "step": 0.1
+            },
+            {
+              "key": "incline",
+              "label": "Incline",
+              "unit": "%",
+              "start": 0,
+              "step": 0.5
+            },
+            {
+              "key": "heart-rate",
+              "label": "Heart rate",
+              "unit": "bpm",
+              "carry": false
+            }
+          ]
         }
       ]
     },
@@ -114,7 +213,12 @@
           "dose": "2 holds of 20 seconds",
           "cue": "Elbows under shoulders. Keep breathing.",
           "kind": "check",
-          "timers": [{ "seconds": 20, "label": "Plank hold" }]
+          "timers": [
+            {
+              "seconds": 20,
+              "label": "Plank hold"
+            }
+          ]
         },
         {
           "id": "cat-cow",
@@ -129,7 +233,12 @@
           "dose": "30 seconds per side",
           "cue": "Half-kneeling. Shift your hips forward until the front of the hip stretches.",
           "kind": "check",
-          "timers": [{ "seconds": 30, "label": "Hip flexor stretch" }]
+          "timers": [
+            {
+              "seconds": 30,
+              "label": "Hip flexor stretch"
+            }
+          ]
         }
       ]
     }
@@ -141,12 +250,24 @@
         {
           "type": "numbered",
           "entries": [
-            { "lead": "First week: do 2 sets, not 3.", "text": "Sore muscles for a day or two afterward are normal." },
-            { "lead": "Pick a weight where the last 2 reps are hard", "text": "and your form holds. When every set reaches the top rep number, add the smallest weight increase." },
-            { "lead": "Breathe out on the hard part", "text": "of each rep." }
+            {
+              "lead": "First week: do 2 sets, not 3.",
+              "text": "Sore muscles for a day or two afterward are normal."
+            },
+            {
+              "lead": "Pick a weight where the last 2 reps are hard",
+              "text": "and your form holds. When every set reaches the top rep number, add the smallest weight increase."
+            },
+            {
+              "lead": "Breathe out on the hard part",
+              "text": "of each rep."
+            }
           ]
         },
-        { "type": "footnote", "text": "Repeat this same week for 8 weeks. Only the weights change." }
+        {
+          "type": "footnote",
+          "text": "Repeat this same week for 8 weeks. Only the weights change."
+        }
       ]
     },
     {
@@ -155,8 +276,12 @@
         {
           "type": "bulleted",
           "entries": [
-            { "text": "Extra exercises that are not on the plan." },
-            { "text": "Training through sharp pain." }
+            {
+              "text": "Extra exercises that are not on the plan."
+            },
+            {
+              "text": "Training through sharp pain."
+            }
           ]
         }
       ]
@@ -164,17 +289,34 @@
     {
       "title": "When you miss a session",
       "blocks": [
-        { "type": "subheading", "text": "Reasons that count" },
+        {
+          "type": "subheading",
+          "text": "Reasons that count"
+        },
         {
           "type": "numbered",
           "entries": [
-            { "text": "You are sick or injured." },
-            { "text": "Travel makes the session impossible." }
+            {
+              "text": "You are sick or injured."
+            },
+            {
+              "text": "Travel makes the session impossible."
+            }
           ]
         },
-        { "type": "paragraph", "text": "Anything else means you go, even if you only do half the session." },
-        { "type": "subheading", "text": "Short version for those days" },
-        { "type": "paragraph", "lead": "On any day:", "text": "do the daily mobility block. That still counts." }
+        {
+          "type": "paragraph",
+          "text": "Anything else means you go, even if you only do half the session."
+        },
+        {
+          "type": "subheading",
+          "text": "Short version for those days"
+        },
+        {
+          "type": "paragraph",
+          "lead": "On any day:",
+          "text": "do the daily mobility block. That still counts."
+        }
       ]
     },
     {
@@ -183,11 +325,20 @@
         {
           "type": "definitions",
           "entries": [
-            { "term": "Start", "text": "6:00 PM on weekdays." },
-            { "term": "Backup", "text": "7:00 AM, before the day gets busy." }
+            {
+              "term": "Start",
+              "text": "6:00 PM on weekdays."
+            },
+            {
+              "term": "Backup",
+              "text": "7:00 AM, before the day gets busy."
+            }
           ]
         },
-        { "type": "footnote", "text": "These times are made up for the sample plan." }
+        {
+          "type": "footnote",
+          "text": "These times are made up for the sample plan."
+        }
       ]
     },
     {
@@ -196,8 +347,12 @@
         {
           "type": "bulleted",
           "entries": [
-            { "text": "Add a side plank to the daily mobility block." },
-            { "text": "Add 5 minutes to each walk." }
+            {
+              "text": "Add a side plank to the daily mobility block."
+            },
+            {
+              "text": "Add 5 minutes to each walk."
+            }
           ]
         }
       ]

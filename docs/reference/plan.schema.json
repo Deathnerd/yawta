@@ -2,77 +2,172 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Deathnerd/yawta/blob/main/docs/reference/plan.schema.json",
   "title": "yawta plan file, schemaVersion 1",
-  "description": "Structural rules for a yawta plan file. The semantic rules V-01 to V-08 in the design spec apply on top of this schema.",
+  "description": "Structural rules for a yawta plan file. The semantic rules V-01 to V-09 in the design spec apply on top of this schema.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "name", "week", "dayTypes", "blocks"],
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "week",
+    "dayTypes",
+    "blocks"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "id": { "$ref": "#/$defs/slug" },
-    "name": { "$ref": "#/$defs/shortText" },
-    "tagline": { "$ref": "#/$defs/text" },
-    "summary": { "$ref": "#/$defs/text" },
-    "setsOption": { "$ref": "#/$defs/setsOption" },
-    "defaultRestSeconds": { "type": "integer", "minimum": 0, "maximum": 600 },
-    "reminderLeadMinutes": { "enum": [0, 15, 30, 45, 60] },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/slug"
+    },
+    "name": {
+      "$ref": "#/$defs/shortText"
+    },
+    "tagline": {
+      "$ref": "#/$defs/text"
+    },
+    "summary": {
+      "$ref": "#/$defs/text"
+    },
+    "setsOption": {
+      "$ref": "#/$defs/setsOption"
+    },
+    "defaultRestSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600
+    },
+    "reminderLeadMinutes": {
+      "enum": [
+        0,
+        15,
+        30,
+        45,
+        60
+      ]
+    },
     "week": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+      "required": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+      ],
       "properties": {
-        "monday": { "$ref": "#/$defs/slug" },
-        "tuesday": { "$ref": "#/$defs/slug" },
-        "wednesday": { "$ref": "#/$defs/slug" },
-        "thursday": { "$ref": "#/$defs/slug" },
-        "friday": { "$ref": "#/$defs/slug" },
-        "saturday": { "$ref": "#/$defs/slug" },
-        "sunday": { "$ref": "#/$defs/slug" }
+        "monday": {
+          "$ref": "#/$defs/slug"
+        },
+        "tuesday": {
+          "$ref": "#/$defs/slug"
+        },
+        "wednesday": {
+          "$ref": "#/$defs/slug"
+        },
+        "thursday": {
+          "$ref": "#/$defs/slug"
+        },
+        "friday": {
+          "$ref": "#/$defs/slug"
+        },
+        "saturday": {
+          "$ref": "#/$defs/slug"
+        },
+        "sunday": {
+          "$ref": "#/$defs/slug"
+        }
       }
     },
     "dayTypes": {
       "type": "object",
       "minProperties": 1,
       "maxProperties": 7,
-      "propertyNames": { "$ref": "#/$defs/slug" },
-      "additionalProperties": { "$ref": "#/$defs/dayType" }
+      "propertyNames": {
+        "$ref": "#/$defs/slug"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/dayType"
+      }
     },
     "blocks": {
       "type": "object",
       "maxProperties": 40,
-      "propertyNames": { "$ref": "#/$defs/slug" },
-      "additionalProperties": { "$ref": "#/$defs/block" }
+      "propertyNames": {
+        "$ref": "#/$defs/slug"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/block"
+      }
     },
     "notes": {
       "type": "array",
       "maxItems": 20,
-      "items": { "$ref": "#/$defs/noteSection" }
+      "items": {
+        "$ref": "#/$defs/noteSection"
+      }
     }
   },
   "$defs": {
-    "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
-    "shortText": { "type": "string", "minLength": 1, "maxLength": 80 },
-    "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "shortText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
     "dayType": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["label", "summary", "blocks"],
+      "required": [
+        "label",
+        "summary",
+        "blocks"
+      ],
       "properties": {
-        "label": { "type": "string", "minLength": 1, "maxLength": 12 },
-        "summary": { "$ref": "#/$defs/text" },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
         "blocks": {
           "type": "array",
           "maxItems": 12,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/slug" }
+          "items": {
+            "$ref": "#/$defs/slug"
+          }
         },
         "session": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["start"],
+          "required": [
+            "start"
+          ],
           "properties": {
-            "start": { "$ref": "#/$defs/time" },
-            "end": { "$ref": "#/$defs/time" }
+            "start": {
+              "$ref": "#/$defs/time"
+            },
+            "end": {
+              "$ref": "#/$defs/time"
+            }
           }
         }
       }
@@ -80,41 +175,89 @@
     "block": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "items"],
+      "required": [
+        "title",
+        "items"
+      ],
       "properties": {
-        "title": { "$ref": "#/$defs/shortText" },
-        "meta": { "$ref": "#/$defs/text" },
-        "showSetsOption": { "type": "boolean" },
+        "title": {
+          "$ref": "#/$defs/shortText"
+        },
+        "meta": {
+          "$ref": "#/$defs/text"
+        },
+        "showSetsOption": {
+          "type": "boolean"
+        },
         "items": {
           "type": "array",
           "minItems": 1,
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/item" }
+          "items": {
+            "$ref": "#/$defs/item"
+          }
         }
       }
     },
     "item": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "kind"],
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/slug" },
-        "name": { "$ref": "#/$defs/shortText" },
-        "dose": { "$ref": "#/$defs/shortText" },
-        "cue": { "$ref": "#/$defs/text" },
-        "kind": { "enum": ["sets", "check"] },
-        "restSeconds": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "name": {
+          "$ref": "#/$defs/shortText"
+        },
+        "dose": {
+          "$ref": "#/$defs/shortText"
+        },
+        "cue": {
+          "$ref": "#/$defs/text"
+        },
+        "kind": {
+          "enum": [
+            "sets",
+            "check"
+          ]
+        },
+        "restSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600
+        },
         "timers": {
           "type": "array",
           "maxItems": 3,
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["seconds", "label"],
+            "required": [
+              "seconds",
+              "label"
+            ],
             "properties": {
-              "seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
-              "label": { "$ref": "#/$defs/shortText" }
+              "seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              "label": {
+                "$ref": "#/$defs/shortText"
+              }
             }
+          }
+        },
+        "track": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/trackField"
           }
         }
       }
@@ -122,9 +265,15 @@
     "setsOption": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["label", "choices", "default"],
+      "required": [
+        "label",
+        "choices",
+        "default"
+      ],
       "properties": {
-        "label": { "$ref": "#/$defs/shortText" },
+        "label": {
+          "$ref": "#/$defs/shortText"
+        },
         "choices": {
           "type": "array",
           "minItems": 1,
@@ -132,36 +281,62 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["value", "label"],
+            "required": [
+              "value",
+              "label"
+            ],
             "properties": {
-              "value": { "type": "integer", "minimum": 1, "maximum": 10 },
-              "label": { "$ref": "#/$defs/shortText" }
+              "value": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "label": {
+                "$ref": "#/$defs/shortText"
+              }
             }
           }
         },
-        "default": { "type": "integer", "minimum": 1, "maximum": 10 }
+        "default": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
       }
     },
     "listEntry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "properties": {
-        "lead": { "$ref": "#/$defs/text" },
-        "text": { "$ref": "#/$defs/text" }
+        "lead": {
+          "$ref": "#/$defs/text"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        }
       }
     },
     "noteSection": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "blocks"],
+      "required": [
+        "title",
+        "blocks"
+      ],
       "properties": {
-        "title": { "$ref": "#/$defs/shortText" },
+        "title": {
+          "$ref": "#/$defs/shortText"
+        },
         "blocks": {
           "type": "array",
           "minItems": 1,
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/noteBlock" }
+          "items": {
+            "$ref": "#/$defs/noteBlock"
+          }
         }
       }
     },
@@ -170,42 +345,73 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "text"],
+          "required": [
+            "type",
+            "text"
+          ],
           "properties": {
-            "type": { "const": "subheading" },
-            "text": { "$ref": "#/$defs/shortText" }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "text"],
-          "properties": {
-            "type": { "const": "paragraph" },
-            "lead": { "$ref": "#/$defs/text" },
-            "text": { "$ref": "#/$defs/text" }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "entries"],
-          "properties": {
-            "type": { "enum": ["numbered", "bulleted"] },
-            "entries": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 30,
-              "items": { "$ref": "#/$defs/listEntry" }
+            "type": {
+              "const": "subheading"
+            },
+            "text": {
+              "$ref": "#/$defs/shortText"
             }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "entries"],
+          "required": [
+            "type",
+            "text"
+          ],
           "properties": {
-            "type": { "const": "definitions" },
+            "type": {
+              "const": "paragraph"
+            },
+            "lead": {
+              "$ref": "#/$defs/text"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "entries"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "numbered",
+                "bulleted"
+              ]
+            },
+            "entries": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "items": {
+                "$ref": "#/$defs/listEntry"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "entries"
+          ],
+          "properties": {
+            "type": {
+              "const": "definitions"
+            },
             "entries": {
               "type": "array",
               "minItems": 1,
@@ -213,10 +419,17 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["term", "text"],
+                "required": [
+                  "term",
+                  "text"
+                ],
                 "properties": {
-                  "term": { "$ref": "#/$defs/shortText" },
-                  "text": { "$ref": "#/$defs/text" }
+                  "term": {
+                    "$ref": "#/$defs/shortText"
+                  },
+                  "text": {
+                    "$ref": "#/$defs/text"
+                  }
                 }
               }
             }
@@ -225,13 +438,54 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "text"],
+          "required": [
+            "type",
+            "text"
+          ],
           "properties": {
-            "type": { "const": "footnote" },
-            "text": { "$ref": "#/$defs/text" }
+            "type": {
+              "const": "footnote"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            }
           }
         }
       ]
+    },
+    "trackField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/slug"
+        },
+        "label": {
+          "$ref": "#/$defs/shortText"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "carry": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }
