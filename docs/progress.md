@@ -4,19 +4,22 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 
 ## Current state
 
-- Phase 0 is done: the repository is cut from `InfiniteRoomLabs/template-repo`, the planning session ran, and the design spec (`docs/superpowers/specs/2026-12-04-yawta-design.md`) is locked. Every open decision is settled (spec sections 3 and 14).
-- The repository moved to `InfiniteRoomLabs/yawta` on 2026-12-09. No ruleset exists yet; `main` takes direct pushes through Phase 2.
-- No product code yet. The gate (`mise run check`) has one step, `arch`, and is green. The LikeC4 model holds the `user` actor and the `yawta` system.
-- `<toolchain>` (in `CLAUDE.md` and `README.md`) is filled by Phase 1 and `<gate-steps>` (in `TESTING.md`) by Phase 2, once they are true.
-- Tooling on the development machine: `mise`, a JDK, `adb`, and an Android emulator image with hardware acceleration are present. `mise run redact` is wired through a gitignored `mise.local.toml`.
+- Phase 1 is done: the app builds (`com.infiniteroomlabs.yawta`, one activity that shows the app name), and the gate (`mise run check`) has seven steps -- `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `arch` -- green on the Windows development machine and in CI on Linux. A dirty tree fails the gate.
+- Toolchain, pinned: Temurin 25 (`mise.toml`), Gradle 9.9.3 (wrapper), Android Gradle plugin 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Robolectric 4.18.1, Kover 0.9.11, ktlint 1.8.0, detekt 1.23.8 as its CLI (`gradle/libs.versions.toml`), platform API 37 and Build Tools 37.0.0 (`scripts/android-sdk.sh`). `mise install` plus `mise run sdk -- --accept-licenses` is the whole setup.
+- The merged manifest requests no platform permission, keeps androidx.core's own signature permission, and exports only the launcher activity; the `build` step checks all three.
+- The repository is `InfiniteRoomLabs/yawta`. No ruleset exists yet; `main` takes direct pushes through Phase 2 (K-17).
+- `<gate-steps>` (in `TESTING.md`) is the only template placeholder left; Phase 2 fills it once the `e2e` step exists.
+- Tooling on the development machine: `mise`, `adb`, and an Android emulator image with hardware acceleration are present. `mise run redact` is wired through a gitignored `mise.local.toml`.
 - No secrets exist yet. The signing key is created by the owner in Phase 3.
 
 ## Phase ledger
 
+A shipped phase is identified by its pull request; the merge commit is the one `git log --merges --first-parent main` shows for that branch.
+
 | Phase | Status | Branch / merge | Notes |
 |---|---|---|---|
 | 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `7b8d59f` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
-| 1 skeleton-and-gate | in progress | `phase-1/skeleton-and-gate` | Toolchain, Gradle skeleton, seven gate steps, CI |
+| 1 skeleton-and-gate | SHIPPED 2026-12-09 | `phase-1/skeleton-and-gate`, pull request #2 | Toolchain, Gradle skeleton, seven gate steps, CI. Reports in `docs/phases/1/reports/` |
 | 2 e2e-and-ci | not started | `phase-2/e2e-and-ci` | Instrumented test, `e2e` step, emulator in CI |
 | 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | Attended once (signing key). Rulesets, release workflow, v0.1.0 |
 | 4 plan-view | not started | `phase-4/plan-view` | v0.2.0 |
@@ -28,19 +31,38 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 | 10 hardening | not started | `phase-10/hardening` | Attended (manual tests on the phone). v1.0.0 |
 | 11 history-scrub | not started | `phase-11/history-scrub` | Attended. Audit only unless a leak is found |
 
+## Carried into later phases
+
+Findings of the Phase 1 review gate that were triaged as "not in this phase". Each belongs to the scope of a phase that is already approved; the lead writes them into that phase's goal block when it retargets `GOAL.md`. Sources: `docs/phases/1/reports/security.md` (SEC), `code-review.md` (CR), and the fix-round section of `implementer.md`.
+
+| Into | Item | Source |
+|---|---|---|
+| Phase 2 | Pin the `mise` version the CI job installs | SEC advisory 6 |
+| Phase 2 | `banned` also stops `@SdkSuppress`, `@RequiresDevice`, and `@FlakyTest` without an issue link, and a detekt rule set to `active: false` | CR-6; fix round |
+| Phase 2 | The emulator and system image the SDK script adds are pinned by version; say in the spec whether a digest is available for them | SEC advisory 4 |
+| Phase 3 | Gradle dependency verification (`gradle/verification-metadata.xml`, SHA-256), generated on Gradle 9.9.2 or later | SEC advisory 5 |
+| Phase 3 | Release workflow: a signed build with empty signing secrets must fail, not produce an unsigned APK; the signed build runs without the configuration cache and the build cache; no `secrets: inherit` | SEC advisory 7 |
+| Phase 3 | `dependenciesInfo { includeInApk = false }` for the release APK | SEC advisory 12 |
+| Phase 3 | Ask the owner, at the signing-key park, whether commits should carry a no-reply address from then on (history before v0.1.0 can still be rewritten, R-12) | SEC advisory 11 |
+| Phase 10 | Backup rules (`dataExtractionRules`), with fact X-9 | SEC advisory 10 |
+
 ## Discoveries
 
 - 2026-12-09: file managers share `.json` files under several MIME types, so the share filter was widened (spec section 7, STATE AS OF callout; fact X-12).
 - 2026-12-09: release tags and a history rewrite exclude each other, so any rewrite must happen before v0.1.0 (spec R-12); Phase 11 is an audit.
-- 2026-12-09: the development machine checks out CRLF and the repository has no `.gitattributes`; Phase 1 adds it first (spec R-13).
+- 2026-12-09: the development machine checks out CRLF and the repository had no `.gitattributes`; Phase 1 added it first (spec R-13).
 - 2026-12-09: scripts cannot be started directly on Windows; every script needs a mise task (spec R-14). `mise run redact` was added for the redaction check.
 - 2026-12-09: several platform facts are INFERRED or TODO, not confirmed; spec section 17 names the phase that must settle each.
-
-- 2026-12-09 (Phase 1 premise): versions confirmed from primary sources (spec section 10 callout, fact X-13). The last stable detekt predates the Gradle 9 and AGP 9 toolchain, so a pre-release may be the one exception to "latest stable" (same callout).
+- 2026-12-09 (Phase 1 premise): versions confirmed from primary sources (spec section 10 callout, fact X-13).
+- 2026-12-09 (Phase 1): Kover 0.9.11 calls APIs that Gradle 9.8 and 9.9 deprecate, and Gradle 9.7.1, the newest release without those deprecations, is inside ten published Gradle security advisories fixed by 9.9.2. Gradle stays at 9.9.3; Kover is applied only in the `cover` step, which tolerates exactly Kover's known deprecation messages (spec section 10).
+- 2026-12-09 (Phase 1): detekt 1.23.8 runs as its CLI and passes Kotlin syntax newer than 2.0 silently; in the sample QA tried, its rules still ran inside the new constructs. The phase that first uses such syntax checks that with a planted violation (spec section 10).
+- 2026-12-09 (Phase 1): the command-line tools' `sdkmanager` is a wrapper that fetches an unpinned Android CLI; the SDK script installs a pinned CLI by SHA-256 instead (spec section 10).
+- 2026-12-09 (Phase 1): androidx libraries add to the merged manifest. androidx.core's signature permission is kept and allowed; androidx.profileinstaller's exported receiver is removed by a build task (spec section 7).
+- 2026-12-09 (Phase 1): Android Lint's "newer version available" checks are active whether or not the build names them; naming them as informational is what keeps an upstream release from failing the gate (spec section 10).
 
 ## Next action
 
-In a fresh session run `/goal complete everything in @GOAL.md` to ship Phase 1 (skeleton-and-gate).
+In a fresh session run `/goal complete everything in @GOAL.md` to ship Phase 2 (e2e-and-ci).
 
 ## How to resume in a fresh session
 
