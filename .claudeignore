@@ -18,6 +18,12 @@
 # Git metadata
 .git/
 
+# Android SDK, Android tool state, Gradle and Kotlin state (all gitignored)
+.android-sdk/
+.android-user/
+.gradle/
+.kotlin/
+
 # Build artifacts, caches, environments
 __pycache__/
 *.pyc
