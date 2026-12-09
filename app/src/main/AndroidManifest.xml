@@ -1,22 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-    androidx.core declares and requests this signature permission so that
-    ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) works below
-    API 33. Nothing in the app registers a receiver that way (Compose UI
-    registers its receivers as exported), and spec section 7 allows no other
-    permission, so both entries are removed from the merged manifest. A
-    caller that passes RECEIVER_NOT_EXPORTED on API 26 to 32 would crash:
-    bring these back, and the spec table with them, before adding one.
+    androidx.core also declares and requests
+    <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, a signature
+    permission the app declares and holds itself. It grants nothing, is not
+    shown to the user, and is what ContextCompat.registerReceiver(...,
+    RECEIVER_NOT_EXPORTED) needs below API 33, so the merged manifest keeps it
+    and the manifest check allows exactly that one (spec section 7).
     -->
-    <permission
-        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        tools:node="remove" />
-    <uses-permission
-        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        tools:node="remove" />
 
     <application
         android:name=".YawtaApplication"
@@ -34,6 +26,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+        androidx.profileinstaller (through Compose) adds an exported receiver,
+        ProfileInstallReceiver, guarded by DUMP. Spec section 7 exports
+        nothing but the launcher activity, so app/build.gradle.kts removes it
+        from the merged manifest (RemoveManifestComponents): a
+        tools:node="remove" entry here makes the unit-test manifest merge,
+        which never sees library manifests, warn that it has nothing to remove.
+        -->
     </application>
 
 </manifest>

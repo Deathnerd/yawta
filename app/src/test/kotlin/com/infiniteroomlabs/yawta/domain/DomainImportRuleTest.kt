@@ -11,34 +11,72 @@ import java.util.zip.ZipFile
 
 /**
  * Spec section 9: `domain` imports neither `android.*` nor `androidx.*`. The
- * rule reads the compiled classes, so a fully qualified reference without an
- * import is caught too.
+ * rule has two halves. It reads the constant pool of every compiled class, so
+ * a fully qualified reference without an import is caught too; and it reads
+ * the sources, because the compiler inlines a compile-time constant such as
+ * `AlarmManager.RTC_WAKEUP` and the class file then never names its type. A
+ * control runs both scans over `ui`, which must name Android types, so an
+ * empty scan cannot pass for the wrong reason.
  */
 class DomainImportRuleTest {
     @Test
     fun happy_domain_classes_reference_neither_android_nor_androidx() {
-        val classes = compiledDomainClasses()
+        val violations = classViolations(DOMAIN_PATH)
 
-        val violations =
-            classes.flatMap { (name, bytes) ->
-                constantPoolStrings(bytes)
-                    .filter { namesAndroidType(it) && it !in COMPILER_INSERTED }
-                    .map { "$name -> $it" }
-            }
-
-        assertEquals("domain must not use android.* or androidx.*", emptyList<String>(), violations)
+        assertEquals("domain classes must not use android.* or androidx.*", emptyList<String>(), violations)
     }
 
-    /** Every class file under the domain package of the app's main output. */
-    private fun compiledDomainClasses(): List<Pair<String, ByteArray>> {
+    @Test
+    fun happy_domain_sources_name_neither_android_nor_androidx() {
+        val violations = sourceViolations(DOMAIN_PATH)
+
+        assertEquals("domain sources must not name android.* or androidx.*", emptyList<String>(), violations)
+    }
+
+    @Test
+    fun sad_both_scans_report_the_android_types_the_ui_package_uses() {
+        val classes = classViolations(UI_PATH)
+        val sources = sourceViolations(UI_PATH)
+
+        assertTrue("class scan missed it: $classes", classes.any { "androidx/activity/ComponentActivity" in it })
+        assertTrue("source scan missed it: $sources", sources.any { "androidx.activity.ComponentActivity" in it })
+    }
+
+    /** Every Android type named in the constant pools of a package's compiled classes. */
+    private fun classViolations(packagePath: String): List<String> =
+        compiledClasses(packagePath).flatMap { (name, bytes) ->
+            constantPoolStrings(bytes)
+                .filter { ANDROID_TYPE.containsMatchIn(it) && it !in COMPILER_INSERTED }
+                .map { "$name -> $it" }
+        }
+
+    /** Every `android.` or `androidx.` name in a package's Kotlin and Java sources, comments included. */
+    private fun sourceViolations(packagePath: String): List<String> {
+        // Gradle runs unit tests in the module directory.
+        val sources = File("src/main")
+        assertTrue("main sources not found at ${sources.absolutePath}", sources.isDirectory)
+        return sources
+            .walkTopDown()
+            .filter { it.isFile && it.extension in setOf("kt", "java") }
+            .filter { "$packagePath/" in it.relativeTo(sources).invariantSeparatorsPath }
+            .flatMap { file ->
+                file.readLines().withIndex().flatMap { (index, line) ->
+                    val at = "${file.invariantSeparatorsPath}:${index + 1}"
+                    ANDROID_NAME.findAll(line).map { "$at: ${it.value}" }.toList()
+                }
+            }.toList()
+    }
+
+    /** Every class file under a package of the app's main output. */
+    private fun compiledClasses(packagePath: String): List<Pair<String, ByteArray>> {
         // Any main class locates the main output; AppContainer is one.
         val codeSource = AppContainer::class.java.protectionDomain?.codeSource
         val location = requireNotNull(codeSource?.location) { "the main classes have no code source" }
         val root = File(location.toURI())
         assertTrue("main classes not found at $root", root.exists())
         return if (root.isDirectory) {
-            val domain = root.resolve(DOMAIN_PATH)
-            domain
+            root
+                .resolve(packagePath)
                 .walkTopDown()
                 .filter { it.isFile && it.extension == "class" }
                 .map { it.relativeTo(root).invariantSeparatorsPath to it.readBytes() }
@@ -48,7 +86,7 @@ class DomainImportRuleTest {
                 jar
                     .entries()
                     .asSequence()
-                    .filter { it.name.startsWith("$DOMAIN_PATH/") && it.name.endsWith(".class") }
+                    .filter { it.name.startsWith("$packagePath/") && it.name.endsWith(".class") }
                     .map { entry -> entry.name to jar.getInputStream(entry).use { it.readBytes() } }
                     .toList()
             }
@@ -99,13 +137,16 @@ class DomainImportRuleTest {
         return strings
     }
 
-    /** True for an internal class name or a descriptor that names an Android type. */
-    private fun namesAndroidType(entry: String): Boolean = ANDROID_TYPE.containsMatchIn(entry)
-
     private companion object {
         const val DOMAIN_PATH = "com/infiniteroomlabs/yawta/domain"
+        const val UI_PATH = "com/infiniteroomlabs/yawta/ui"
         const val CLASS_MAGIC = 0xCAFEBABE.toInt()
+
+        // An internal class name or a descriptor that names an Android type.
         val ANDROID_TYPE = Regex("""(^|[L\[(;])androidx?/""")
+
+        // A qualified name in source that starts with android. or androidx.
+        val ANDROID_NAME = Regex("""(?<![\w.])androidx?\.[A-Za-z_][\w.]*""")
 
         // The Compose compiler plugin runs on the whole module and marks every
         // class with this class-file-only annotation. The source never names

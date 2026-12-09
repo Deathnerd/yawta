@@ -32,7 +32,8 @@ dependencies {
 }
 
 // `.editorconfig` holds ktlint's settings. The `fmt` gate step runs ktlintCheck.
-val ktlintPatterns = listOf("**/*.kt", "**/*.kts", "!**/build/**", "!.gradle/**")
+// ktlint does not read .gitignore: worktrees are other checkouts, not this one.
+val ktlintPatterns = listOf("**/*.kt", "**/*.kts", "!**/build/**", "!.gradle/**", "!.worktrees/**")
 
 tasks.register<JavaExec>("ktlintCheck") {
     description = "Checks the formatting of every Kotlin source and build script with ktlint; writes nothing."
@@ -51,7 +52,8 @@ tasks.register<JavaExec>("ktlintFormat") {
 }
 
 // detekt (spec K-09): the default rules plus config/detekt/detekt.yml, zero
-// issues allowed. The `lint` gate step runs it.
+// issues allowed. The `lint` gate step runs it over every source set of the
+// app, so a new one (androidTest, a variant's) is analysed without an edit here.
 tasks.register<JavaExec>("detekt") {
     description = "Runs detekt over the app's Kotlin sources; any issue fails the task."
     group = "verification"
@@ -59,7 +61,7 @@ tasks.register<JavaExec>("detekt") {
     mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
     args(
         "--input",
-        "app/src/main/kotlin,app/src/test/kotlin",
+        "app/src",
         "--config",
         "config/detekt/detekt.yml",
         "--build-upon-default-config",

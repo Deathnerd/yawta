@@ -18,6 +18,14 @@
 # Git metadata
 .git/
 
+# Local secrets, secret wiring, and signing keys (also gitignored)
+.env*
+fnox.toml
+mise.local.toml
+*.jks
+*.keystore
+*.p12
+
 # Android SDK, Android tool state, Gradle and Kotlin state (all gitignored)
 .android-sdk/
 .android-user/

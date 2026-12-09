@@ -28,6 +28,11 @@ credentials.json
 fnox.toml
 mise.local.toml
 
+# Signing keys, wherever they land (the release key never enters the repo)
+*.jks
+*.keystore
+*.p12
+
 # LikeC4 static site build output (docs/architecture/generated/ IS committed)
 docs/architecture/dist/
 
