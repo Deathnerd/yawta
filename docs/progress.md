@@ -16,7 +16,7 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 | Phase | Status | Branch / merge | Notes |
 |---|---|---|---|
 | 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `7b8d59f` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
-| 1 skeleton-and-gate | not started | `phase-1/skeleton-and-gate` | Toolchain, Gradle skeleton, seven gate steps, CI |
+| 1 skeleton-and-gate | in progress | `phase-1/skeleton-and-gate` | Toolchain, Gradle skeleton, seven gate steps, CI |
 | 2 e2e-and-ci | not started | `phase-2/e2e-and-ci` | Instrumented test, `e2e` step, emulator in CI |
 | 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | Attended once (signing key). Rulesets, release workflow, v0.1.0 |
 | 4 plan-view | not started | `phase-4/plan-view` | v0.2.0 |
@@ -35,6 +35,8 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 - 2026-12-09: the development machine checks out CRLF and the repository has no `.gitattributes`; Phase 1 adds it first (spec R-13).
 - 2026-12-09: scripts cannot be started directly on Windows; every script needs a mise task (spec R-14). `mise run redact` was added for the redaction check.
 - 2026-12-09: several platform facts are INFERRED or TODO, not confirmed; spec section 17 names the phase that must settle each.
+
+- 2026-12-09 (Phase 1 premise): versions confirmed from primary sources (spec section 10 callout, fact X-13). The last stable detekt predates the Gradle 9 and AGP 9 toolchain, so a pre-release may be the one exception to "latest stable" (same callout).
 
 ## Next action
 
