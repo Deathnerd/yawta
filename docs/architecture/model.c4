@@ -9,7 +9,12 @@ model {
 
   yawta = system 'yawta' {
     description 'Native Android companion for a weekly workout plan: today\'s session, set tracking, timers, and session reminders.'
+
+    ui = component 'UI' {
+      description 'Screens, navigation, view models'
+      technology 'Kotlin, Jetpack Compose'
+    }
   }
 
-  user -> yawta 'uses'
+  user -> yawta.ui 'uses'
 }

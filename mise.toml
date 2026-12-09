@@ -8,11 +8,23 @@ usage = "6.0.0"
 # node + pnpm are required by the LikeC4 tasks (`pnpm dlx`), on CI too.
 node = "24.14.0"
 pnpm = "11.4.0"
-# Pin the rest of this project's toolchain here, e.g.:
-# go = "1.26.6"
-# python = "3.13"
+# The JDK that runs Gradle, the Android SDK tools, and every gate step: the
+# newest LTS on which all of them run (spec section 10). mise sets JAVA_HOME.
+# No Gradle entry on purpose: Gradle comes only from the committed wrapper.
+java = "temurin-25.0.5.1+2.0.LTS"
 
 [env]
+# The Android SDK lives in a gitignored directory inside the repo, installed by
+# `mise run sdk` (scripts/android-sdk.sh) and by nothing else. Never point this
+# at an SDK elsewhere on the machine.
+ANDROID_HOME = "{{config_root}}/.android-sdk"
+# Unset the deprecated name: GitHub's runners point it at their preinstalled
+# SDK, and the Android Gradle plugin refuses two different SDK locations.
+ANDROID_SDK_ROOT = false
+# Android tool state (the pinned Android CLI, the debug signing key that the
+# Android Gradle plugin generates for debug builds, adb keys) also stays inside
+# the repo, gitignored, instead of in the user profile.
+ANDROID_USER_HOME = "{{config_root}}/.android-user"
 # LikeC4 is not in the mise registry, so it is invoked through `pnpm dlx` and
 # pinned here. Bump only to a release at least 7 days old: the machine's pnpm
 # hardening (minimum-release-age) refuses anything younger, and the failure
@@ -20,8 +32,16 @@ pnpm = "11.4.0"
 LIKEC4_VERSION = "1.59.2"
 
 [tasks.check]
-description = "The gate: every check step, then a dirty-tree banner"
+description = "The gate: fmt, lint, banned, test, cover, build, arch; `mise run check -- <step>` for one; fails on a dirty tree"
 run = "scripts/check.sh"
+
+[tasks.gradle]
+description = "Run the committed Gradle wrapper with the pinned toolchain: `mise run gradle -- <tasks>` (e.g. ktlintFormat)"
+run = "scripts/gradle.sh"
+
+[tasks.sdk]
+description = "Install the pinned Android SDK into ANDROID_HOME; the first run needs `mise run sdk -- --accept-licenses`"
+run = "scripts/android-sdk.sh"
 
 [tasks.redact]
 description = "Public-repo hygiene check on the staged index; `mise run redact -- --range main..<branch>` for a branch"

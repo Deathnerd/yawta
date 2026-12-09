@@ -1,0 +1,26 @@
+# detekt settings on top of the default rule set (spec section 10, K-09).
+# Zero issues allowed and warnings count as issues. Nothing here turns a
+# default rule off; it only turns rules on or teaches them about Compose.
+
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: true
+
+comments:
+  # Every public class, function, and property carries KDoc, outside tests:
+  # these rules keep detekt's default `excludes`, which list every test source
+  # set (test, androidTest, and the multiplatform ones).
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+  UndocumentedPublicProperty:
+    active: true
+
+naming:
+  # Composable functions are named like types (Compose API guidelines).
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

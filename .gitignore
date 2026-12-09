@@ -28,8 +28,25 @@ credentials.json
 fnox.toml
 mise.local.toml
 
+# Signing keys, wherever they land (the release key never enters the repo)
+*.jks
+*.keystore
+*.p12
+
 # LikeC4 static site build output (docs/architecture/generated/ IS committed)
 docs/architecture/dist/
+
+# Android SDK and Android tool state, installed by `mise run sdk`
+# (ANDROID_HOME and ANDROID_USER_HOME in mise.toml)
+.android-sdk/
+.android-user/
+
+# Gradle, Kotlin, and Android build state. local.properties would hold a
+# machine-specific SDK path; ANDROID_HOME replaces it.
+.gradle/
+.kotlin/
+local.properties
+*.hprof
 
 # Build artifacts and caches
 dist/

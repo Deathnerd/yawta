@@ -10,15 +10,34 @@ permissions:
   contents: read
 
 jobs:
+  # The job name is the required status check: the gate in CI is the same
+  # command as the gate locally (`mise run check`).
   check:
     name: check
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One run per ref; a new push to a pull request cancels the superseded run.
+    # The "check-" prefix keeps this group distinct from a calling workflow's.
+    concurrency:
+      group: check-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
+      # The job never pushes; third-party code runs in it, so the token is
+      # not left in the checkout's git config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           install: true
           cache: true
+      # Caches the Gradle user home (wrapper distribution, dependencies) with
+      # the open-source GitHub Actions cache provider, and fails the job if
+      # gradle/wrapper/gradle-wrapper.jar is not an official Gradle wrapper.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          validate-wrappers: true
       # LikeC4 runs through `pnpm dlx` (not a mise tool); cache its store so the
       # ~120 MB download happens once per LIKEC4_VERSION bump.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -26,4 +45,50 @@ jobs:
           path: ~/.cache/pnpm/dlx
           key: pnpm-dlx-likec4-${{ hashFiles('mise.toml') }}
           restore-keys: pnpm-dlx-likec4-
+      # The pinned Android SDK and Android CLI; the key changes whenever
+      # scripts/android-sdk.sh changes a pin.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .android-sdk
+            .android-user/bin
+          key: android-sdk-${{ runner.os }}-${{ hashFiles('scripts/android-sdk.sh') }}
+      # The owner accepted the Android SDK license terms (spec K-19).
+      - run: mise run sdk -- --accept-licenses
       - run: mise run check
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: app/build/reports/kover/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload lint and detekt reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lint-reports
+          path: |
+            app/build/reports/lint-results-*
+            build/reports/detekt/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload debug APK
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 14

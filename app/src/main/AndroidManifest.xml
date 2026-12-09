@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+    androidx.core also declares and requests
+    <applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, a signature
+    permission the app declares and holds itself. It grants nothing, is not
+    shown to the user, and is what ContextCompat.registerReceiver(...,
+    RECEIVER_NOT_EXPORTED) needs below API 33, so the merged manifest keeps it
+    and the manifest check allows exactly that one (spec section 7).
+    -->
+
+    <application
+        android:name=".YawtaApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+        androidx.profileinstaller (through Compose) adds an exported receiver,
+        ProfileInstallReceiver, guarded by DUMP. Spec section 7 exports
+        nothing but the launcher activity, so app/build.gradle.kts removes it
+        from the merged manifest (RemoveManifestComponents): a
+        tools:node="remove" entry here makes the unit-test manifest merge,
+        which never sees library manifests, warn that it has nothing to remove.
+        -->
+    </application>
+
+</manifest>

@@ -1,0 +1,477 @@
+import com.android.build.api.artifact.SingleArtifact
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    // Applied below, only for the `cover` gate step (see "Coverage floors").
+    alias(libs.plugins.kover) apply false
+}
+
+// Version inputs (spec section 10). The release workflow passes them as
+// -Pyawta.versionName=... and so on; a local build uses the defaults.
+val yawtaVersionName: String = providers.gradleProperty("yawta.versionName").getOrElse("0.0.0-dev")
+val yawtaVersionCode: String = providers.gradleProperty("yawta.versionCode").getOrElse("1")
+val yawtaCommit: String = providers.gradleProperty("yawta.commit").getOrElse("dev")
+
+require(yawtaVersionName.matches(Regex("[0-9A-Za-z.+-]+"))) {
+    "yawta.versionName may hold only letters, digits, '.', '+', and '-', got '$yawtaVersionName'"
+}
+val versionCodeNumber: Int =
+    requireNotNull(yawtaVersionCode.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }) {
+        "yawta.versionCode must be a whole number from 1 to 2100000000, got '$yawtaVersionCode'"
+    }
+require(yawtaCommit.matches(Regex("dev|[0-9a-f]{7,40}"))) {
+    "yawta.commit must be 'dev' or a lowercase hex commit id of 7 to 40 characters, got '$yawtaCommit'"
+}
+
+// Signing inputs (spec section 10): environment variables only, never
+// printed. All four or none; with none the release APK is built unsigned so
+// the gate still exercises the minified build.
+val signingVariableNames =
+    listOf("YAWTA_KEYSTORE_FILE", "YAWTA_KEYSTORE_PASSWORD", "YAWTA_KEY_ALIAS", "YAWTA_KEY_PASSWORD")
+val signingValues: Map<String, String?> =
+    signingVariableNames.associateWith { name -> providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() } }
+val missingSigningVariables = signingValues.filterValues { it == null }.keys
+require(missingSigningVariables.isEmpty() || missingSigningVariables.size == signingVariableNames.size) {
+    "Release signing needs all of ${signingVariableNames.joinToString()}; not set: ${missingSigningVariables.joinToString()}"
+}
+val releaseSigned = missingSigningVariables.isEmpty()
+
+android {
+    namespace = "com.infiniteroomlabs.yawta"
+    // The SDK packages `mise run sdk` installs (scripts/android-sdk.sh); the
+    // build never downloads its own (android.builder.sdkDownload=false).
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    buildToolsVersion = "37.0.0"
+
+    defaultConfig {
+        applicationId = "com.infiniteroomlabs.yawta"
+        minSdk { version = release(26) }
+        targetSdk { version = release(37) }
+        versionCode = versionCodeNumber
+        versionName = yawtaVersionName
+        buildConfigField("String", "COMMIT", "\"$yawtaCommit\"")
+    }
+
+    signingConfigs {
+        if (releaseSigned) {
+            create("release") {
+                storeFile = file(signingValues.getValue("YAWTA_KEYSTORE_FILE")!!)
+                storePassword = signingValues.getValue("YAWTA_KEYSTORE_PASSWORD")
+                keyAlias = signingValues.getValue("YAWTA_KEY_ALIAS")
+                keyPassword = signingValues.getValue("YAWTA_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 code and resource shrinking. Keep rules, once one is needed,
+            // go in src/main/keepRules/*.keep.
+            optimization { enable = true }
+            if (releaseSigned) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // An exception to "warnings are errors", recorded in spec section
+            // 10: a prebuilt library from androidx.graphics (via Compose).
+            // Stripping it needs the NDK, which this project does not install,
+            // so the plugin warns and packages it as shipped; this line packages
+            // it as shipped without the warning. It names one library only.
+            keepDebugSymbols += "**/libandroidx.graphics.path.so"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
+    // Warnings are errors and there is no baseline file (spec section 10, K-09).
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        checkReleaseBuilds = true
+        // The one exception: "a newer version exists" checks still print in
+        // the report but do not fail the gate. Their result changes whenever
+        // an upstream project publishes, not when this code changes, and
+        // versions are bumped by hand inside a phase (spec K-22).
+        informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = true
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+// Lint's version checks read gradle/libs.versions.toml, which the Android
+// Gradle plugin does not declare as an input of the Lint analysis; without
+// this, the build cache can restore an analysis made with other versions.
+tasks.named { it.startsWith("lintAnalyze") || it.startsWith("lintVitalAnalyze") }.configureEach {
+    inputs
+        .file(rootDir.resolve("gradle/libs.versions.toml"))
+        .withPropertyName("versionCatalog")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+// Robolectric runs the JVM tests against an instrumented Android framework
+// jar. Gradle resolves it like any other pinned dependency (checksummed and
+// cached), and Robolectric reads it offline instead of downloading it into
+// the user's Maven repository at test time.
+val robolectricRuntime: Configuration =
+    configurations.create("robolectricRuntime") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
+
+dependencies {
+    robolectricRuntime(libs.robolectric.android.all)
+}
+
+val robolectricJarDir: Provider<Directory> = layout.buildDirectory.dir("robolectric-jars")
+val syncRobolectricJars =
+    tasks.register<Sync>("syncRobolectricJars") {
+        from(robolectricRuntime)
+        into(robolectricJarDir)
+    }
+
+/** Points Robolectric at the jars Gradle resolved, in offline mode. */
+class RobolectricOfflineArguments(
+    @get:Internal val jarDir: Provider<Directory>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): List<String> =
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${jarDir.get().asFile.absolutePath}",
+        )
+}
+
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(syncRobolectricJars)
+        .withPropertyName("robolectricJars")
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+    jvmArgumentProviders += RobolectricOfflineArguments(robolectricJarDir)
+    // DomainImportRuleTest also reads the main sources: an edit that leaves
+    // the class files as they were must still re-run it.
+    inputs
+        .dir("src/main")
+        .withPropertyName("mainSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // Robolectric's native runtime loads a native library; the JDK requires
+    // that grant and warns, then will refuse, without it.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // A failing test prints its assertion message, so a CI log is enough.
+    testLogging {
+        events(TestLogEvent.FAILED)
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+}
+
+// Coverage floors (spec section 11). The exclusions are the whole list; each
+// has its reason, and the list stays tiny.
+//
+// Kover is applied only when -Pyawta.coverage=true, which only the `cover`
+// gate step passes. Kover 0.9.11 calls two Gradle APIs that Gradle 9.8 and
+// 9.9 deprecate: Configuration.setVisible when the plugin is applied, and
+// Task.getAnt when its report and verify tasks run (Kover issues 836 and
+// 842). Every other invocation therefore keeps org.gradle.warning.mode=fail
+// with no exception; the `cover` step relaxes it on its own command line and
+// scripts/check.sh fails it on any deprecation except exactly those two.
+if (providers.gradleProperty("yawta.coverage").orNull == "true") {
+    // The id of libs.plugins.kover, whose version the plugins block resolves.
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+    configure<KoverProjectExtension> {
+        currentProject {
+            // `domain` is measured on its own, from the debug unit tests.
+            createVariant("domain") {
+                add("debug")
+            }
+        }
+        reports {
+            filters {
+                excludes {
+                    // Generated by the Android Gradle plugin from build inputs.
+                    classes("com.infiniteroomlabs.yawta.BuildConfig")
+                    // Compose UI is covered by UI tests, not by the line floor (spec section 11).
+                    annotatedBy("androidx.compose.runtime.Composable")
+                    // Generated by the Compose compiler to hold composable lambdas.
+                    classes("*.ComposableSingletons*")
+                }
+            }
+            variant("debug") {
+                verify {
+                    rule("whole app, excluding UI composables and generated code") {
+                        minBound(85, CoverageUnit.LINE)
+                    }
+                }
+            }
+            variant("domain") {
+                // Replaces the filters above: only the domain packages count here.
+                filters {
+                    includes {
+                        packages("com.infiniteroomlabs.yawta.domain")
+                    }
+                }
+                verify {
+                    rule("domain") {
+                        minBound(95, CoverageUnit.LINE)
+                        minBound(90, CoverageUnit.BRANCH)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Reading a merged manifest, for the two manifest tasks below. */
+object ManifestXml {
+    /** The namespace of the `android:` attributes. */
+    const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
+
+    /** The tags of application components. */
+    val COMPONENT_TAGS = arrayOf("activity", "activity-alias", "service", "receiver", "provider")
+
+    /** Parses a manifest; a doctype declaration is refused. */
+    fun parse(file: File): org.w3c.dom.Document {
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.isNamespaceAware = true
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        return factory.newDocumentBuilder().parse(file)
+    }
+
+    /** Every element with one of [tags]. */
+    fun elements(
+        document: org.w3c.dom.Document,
+        vararg tags: String,
+    ): List<org.w3c.dom.Element> =
+        tags.flatMap { tag ->
+            val nodes = document.getElementsByTagName(tag)
+            (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element }
+        }
+
+    /** The value of an `android:` attribute, or "" when it is absent. */
+    fun android(
+        element: org.w3c.dom.Element,
+        attribute: String,
+    ): String = element.getAttributeNS(ANDROID_NS, attribute)
+}
+
+/**
+ * Removes library components that spec section 7 does not allow from a
+ * variant's merged manifest, and fails when one of them is no longer there,
+ * so the list stays exact. A tools:node="remove" entry in the app manifest
+ * would remove them too, but the unit-test manifest merge, which never sees
+ * library manifests, then warns that it has nothing to remove.
+ */
+abstract class RemoveManifestComponents : DefaultTask() {
+    /** The merged manifest of one variant, before the removal. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    /** The class names of the components to remove. */
+    @get:Input
+    abstract val components: SetProperty<String>
+
+    /** The merged manifest after the removal. */
+    @get:OutputFile
+    abstract val updatedManifest: RegularFileProperty
+
+    /** Removes the components and writes the manifest. */
+    @TaskAction
+    fun remove() {
+        val document = ManifestXml.parse(mergedManifest.get().asFile)
+        val found =
+            ManifestXml
+                .elements(document, *ManifestXml.COMPONENT_TAGS)
+                .filter { ManifestXml.android(it, "name") in components.get() }
+        val missing = components.get() - found.map { ManifestXml.android(it, "name") }.toSet()
+        if (missing.isNotEmpty()) {
+            throw GradleException("No longer in the merged manifest, so drop them from the removal list: ${missing.joinToString()}")
+        }
+        found.forEach { it.parentNode.removeChild(it) }
+        TransformerFactory.newInstance().newTransformer().transform(DOMSource(document), StreamResult(updatedManifest.get().asFile))
+    }
+}
+
+/**
+ * Fails when the merged manifest goes beyond spec section 7: a permission
+ * request outside its table (or `INTERNET` at all), a permission declaration
+ * other than androidx.core's own signature permission, or an exported
+ * component other than the launcher activity. The `build` gate step runs it
+ * for every variant.
+ */
+abstract class CheckManifestPermissions : DefaultTask() {
+    /** The merged manifest of one variant. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    /** The variant's application id, which names androidx.core's own permission. */
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    /** What the manifest requests, declares, and exports, written when the check passes. */
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    /** Parses the manifest and compares it with spec section 7. */
+    @TaskAction
+    fun check() {
+        val document = ManifestXml.parse(mergedManifest.get().asFile)
+        val ownPermission = "${applicationId.get()}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        val requested = ManifestXml.elements(document, "uses-permission", "uses-permission-sdk-23")
+        val declared = ManifestXml.elements(document, "permission")
+        val exported =
+            ManifestXml
+                .elements(document, *ManifestXml.COMPONENT_TAGS)
+                .filter { ManifestXml.android(it, "exported") == "true" }
+
+        val problems =
+            requested.mapNotNull { requestProblem(it, ownPermission) } +
+                declared.mapNotNull { declarationProblem(it, ownPermission) } +
+                exported
+                    .map { "${it.tagName} ${ManifestXml.android(it, "name")}" }
+                    .filter { it.substringAfter(' ') !in EXPORTED_COMPONENTS }
+                    .map { "exports $it: spec section 7 exports only the launcher activity" }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Merged manifest ${mergedManifest.get().asFile.name} goes beyond spec section 7:\n" +
+                    problems.joinToString("\n") { "  - $it" },
+            )
+        }
+        val lines =
+            requested.map { "requests ${ManifestXml.android(it, "name")}" } +
+                declared.map { "declares ${ManifestXml.android(it, "name")}" } +
+                exported.map { "exports ${ManifestXml.android(it, "name")}" }
+        report.get().asFile.writeText(lines.joinToString("") { "$it\n" })
+    }
+
+    private fun requestProblem(
+        element: org.w3c.dom.Element,
+        ownPermission: String,
+    ): String? {
+        val name = ManifestXml.android(element, "name")
+        val maxSdk = ManifestXml.android(element, "maxSdkVersion")
+        return when {
+            name == "android.permission.INTERNET" -> {
+                "requests $name: the app is offline and declares no INTERNET permission (spec C-2)"
+            }
+
+            name != ownPermission && name !in ALLOWED_PERMISSIONS -> {
+                "requests $name: not in the permission table of spec section 7"
+            }
+
+            name == "android.permission.SCHEDULE_EXACT_ALARM" && maxSdk != "32" -> {
+                "requests $name: must carry android:maxSdkVersion=\"32\" (spec section 7), has '$maxSdk'"
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+
+    private fun declarationProblem(
+        element: org.w3c.dom.Element,
+        ownPermission: String,
+    ): String? {
+        val name = ManifestXml.android(element, "name")
+        val level = ManifestXml.android(element, "protectionLevel")
+        return when {
+            name != ownPermission -> "declares $name: spec section 7 allows only $ownPermission"
+            level != "signature" -> "declares $name with protectionLevel '$level': it must be 'signature'"
+            else -> null
+        }
+    }
+
+    private companion object {
+        /** The permission table of spec section 7 (androidx.core's own permission is allowed on top). */
+        val ALLOWED_PERMISSIONS =
+            setOf(
+                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.USE_EXACT_ALARM",
+                "android.permission.SCHEDULE_EXACT_ALARM",
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                "android.permission.VIBRATE",
+            )
+
+        /** Spec section 7: nothing is exported but the launcher activity. */
+        val EXPORTED_COMPONENTS = setOf("com.infiniteroomlabs.yawta.ui.MainActivity")
+    }
+}
+
+val checkManifestPermissions =
+    tasks.register("checkManifestPermissions") {
+        description = "Checks the merged manifest of every variant against spec section 7."
+        group = "verification"
+    }
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val removal =
+            tasks.register<RemoveManifestComponents>("remove${name}ManifestComponents") {
+                // androidx.profileinstaller (through Compose): an exported
+                // receiver, guarded by DUMP, for adb-driven profile and
+                // benchmark commands. The first-launch profile install still
+                // runs through the not-exported androidx.startup provider;
+                // only the adb-driven profile and benchmark commands stop
+                // working.
+                components.add("androidx.profileinstaller.ProfileInstallReceiver")
+            }
+        variant.artifacts
+            .use(removal)
+            .wiredWithFiles(RemoveManifestComponents::mergedManifest, RemoveManifestComponents::updatedManifest)
+            .toTransform(SingleArtifact.MERGED_MANIFEST)
+        val check =
+            tasks.register<CheckManifestPermissions>("check${name}ManifestPermissions") {
+                mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+                applicationId = variant.applicationId
+                report = layout.buildDirectory.file("reports/manifest-permissions/${variant.name}.txt")
+            }
+        checkManifestPermissions.configure { dependsOn(check) }
+    }
+}

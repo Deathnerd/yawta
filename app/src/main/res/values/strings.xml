@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher label and the title on the first screen (spec K-14). -->
+    <string name="app_name" translatable="false">yawta</string>
+</resources>

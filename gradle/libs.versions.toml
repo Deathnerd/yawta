@@ -1,0 +1,49 @@
+# The source of truth for every library and plugin version (spec section 10).
+# Versions are bumped by hand inside a phase (spec K-22): read the Maven
+# metadata, never a summary.
+
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+# Kover 0.9.11 (the newest) calls Configuration.setVisible (deprecated in
+# Gradle 9.8) and Task.getAnt (deprecated in Gradle 9.9); Kover issues 836
+# and 842, fixed on Kover's main branch but not released. The wrapper still
+# pins Gradle 9.9.3, because the older 9.7.1 is inside ten published Gradle
+# security advisories fixed by 9.9.2
+# (https://github.com/gradle/gradle/security/advisories). So Kover is applied
+# only for the `cover` gate step, which alone tolerates exactly those two
+# deprecation messages (app/build.gradle.kts, scripts/check.sh, spec section
+# 10). Once a Kover release carries the fixes, apply it unconditionally again.
+kover = "0.9.11"
+composeBom = "2026.12.00"
+activityCompose = "1.13.0"
+junit = "4.13.2"
+robolectric = "4.18.1"
+# The instrumented Android framework jar Robolectric 4.18.1 runs API 37
+# against (its DefaultSdkProvider table). Bump it together with Robolectric.
+robolectricAndroidAll = "17-robolectric-16653203-i7"
+androidxTestExtJunit = "1.3.0"
+ktlint = "1.8.0"
+# The last stable detekt, run as its CLI rather than its Gradle plugin (the
+# plugin calls Gradle APIs that Gradle 9 deprecates; spec section 10).
+detekt = "1.23.8"
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroidAll" }
+# Gate tools, run as plain programs (never shipped in the APK).
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+detekt-cli = { module = "io.gitlab.arturbosch.detekt:detekt-cli", version.ref = "detekt" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# Also selects the Kotlin Gradle plugin version for the Android Gradle
+# plugin's built-in Kotlin support.
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
