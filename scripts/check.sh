@@ -20,7 +20,8 @@ run_fmt() {
 
 run_lint() {
   echo "== lint =="
-  gradle detekt :app:lintDebug :app:lintRelease
+  # --continue: report detekt and both Lint variants even when one fails.
+  gradle --continue detekt :app:lintDebug :app:lintRelease
 }
 
 # Files the grep rules look at: tracked and new (not ignored) sources and
@@ -95,7 +96,8 @@ run_test() {
 
 run_cover() {
   echo "== cover =="
-  gradle :app:koverVerifyDebug :app:koverVerifyDomain \
+  # --continue: check both floors and write the reports even when one fails.
+  gradle --continue :app:koverVerifyDebug :app:koverVerifyDomain \
     :app:koverLogDebug :app:koverLogDomain \
     :app:koverXmlReportDebug :app:koverHtmlReportDebug :app:koverHtmlReportDomain
 }
@@ -114,7 +116,8 @@ run_arch() {
   local likec4="pnpm dlx --config.enable-global-virtual-store=false -y likec4@${LIKEC4_VERSION:-1.59.2}"
   (cd "$repo_root" && $likec4 validate)
   (cd "$repo_root" && $likec4 format --check)
-  # --check never writes, so the dirty-tree check below stays meaningful.
+  # --check regenerates in place and fails if anything changed; a current
+  # model leaves the tree untouched, so the dirty-tree check stays meaningful.
   "$repo_root/scripts/arch-gen.sh" --check
   # Custom model rules (every service has a technology, no #deprecated element
   # has inbound relationships, ...) are a Vitest + LikeC4 API recipe in the

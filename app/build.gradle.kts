@@ -1,5 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -177,6 +179,11 @@ tasks.withType<Test>().configureEach {
     // Robolectric's native runtime loads a native library; the JDK requires
     // that grant and warns, then will refuse, without it.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // A failing test prints its assertion message, so a CI log is enough.
+    testLogging {
+        events(TestLogEvent.FAILED)
+        exceptionFormat = TestExceptionFormat.FULL
+    }
 }
 
 // Coverage floors (spec section 11). The exclusions are the whole list; each
@@ -259,7 +266,7 @@ abstract class CheckManifestPermissions : DefaultTask() {
             requested.mapNotNull { (name, maxSdk) ->
                 when {
                     name == "android.permission.INTERNET" -> {
-                        "$name: the app never talks to the network (spec section 2)"
+                        "$name: the app is offline and declares no INTERNET permission (spec C-2)"
                     }
 
                     name !in ALLOWED_PERMISSIONS -> {
