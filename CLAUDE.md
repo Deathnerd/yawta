@@ -7,7 +7,7 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 ## How this repo runs
 
 - This repo runs on the `/goal` treadmill (agent-ops `agency` plugin, enabled by `.claude/settings.json`). The planning session ran on 2026-12-09. Every phase is `/goal complete everything in @GOAL.md` in a fresh context: it ships one phase and retargets the file.
-- `<toolchain>` (here and in `README.md`) is filled by Phase 1 and `<gate-steps>` (in `TESTING.md`) by Phase 2, once they are true. They are the only template placeholders left.
+- `<gate-steps>` (in `TESTING.md`) is filled by Phase 2, once it is true. It is the only template placeholder left.
 
 ## Read-first
 
@@ -19,7 +19,7 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 
 ## Toolchain
 
-- **Everything through `mise`:** `mise install`, then `mise run check` is the gate. Pin real versions in `mise.toml [tools]`; never bare tool invocations (version drift). `<toolchain>`.
+- **Everything through `mise`:** `mise install`, then `mise run check` is the gate. Pin real versions in `mise.toml [tools]`; never bare tool invocations (version drift). Kotlin and Jetpack Compose on a mise-pinned JDK; Gradle through the committed wrapper, invoked only from mise tasks and `scripts/check.sh`; Android SDK through `mise run sdk`. Versions live in `mise.toml` (JDK), `gradle/wrapper/gradle-wrapper.properties` (Gradle), `gradle/libs.versions.toml` (plugins, libraries, ktlint, detekt), and `scripts/android-sdk.sh` (SDK packages).
 - **Python:** `uv run` only. **JS:** `pnpm` only (`pnpm dlx`, never `npx`).
 - **Secrets:** a **gitignored** `fnox.toml` maps env vars to Bitwarden items; run anything that needs them as `fnox exec -- <cmd>`. No `.env`/`.envrc`, never export a secret in a shell, never echo a value (test resolution by length: `fnox exec -- sh -c 'echo ${#MY_SECRET}'`). Add `fnox.toml` only when there is a real secret.
 
@@ -65,7 +65,10 @@ The architecture is modelled as code in `docs/architecture/*.c4` and is part of 
 
 ```bash
 mise install                          # pinned toolchain
-mise run check                        # the gate (all steps + dirty-tree banner); `mise run check -- <step>` for one
+mise run sdk -- --accept-licenses     # pinned Android SDK into .android-sdk/ (a no-op once installed)
+mise run check                        # the gate: fmt lint banned test cover build arch; fails on a dirty tree
+mise run check -- <step>              # one gate step
+mise run gradle -- <tasks>            # any other Gradle task, e.g. ktlintFormat
 mise run arch:dev                     # live diagram browser at http://localhost:5173
 mise run arch:validate                # LikeC4 syntax + layout-drift check
 mise run arch:fmt                     # format .c4 sources in place
@@ -80,7 +83,7 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - `#USAGE` directives take **no space** after `#`. `usage` 6.0.0 silently ignores `# USAGE`, and the script then runs with every `usage_*` variable unset.
 - The changelog guard and version guard are Claude hooks from agent-ops, not git hooks. If a commit is blocked, read the message and fix the staging -- do not bypass.
 - `.claude/` is committed through a `.gitignore` allowlist (`settings.json` and `.gitignore` only). `git add .claude/anything-else` is silently ignored.
-- `mise run check` on a dirty tree prints a banner and still exits 0: green describes disk, not HEAD. Verify `git status --porcelain` is empty before reporting a gate result.
+- `mise run check` on a dirty tree runs every step, prints a banner, and exits 1 (since Phase 1). To iterate before committing, read each step's own output; the last line is "FAILED (dirty tree)" until the tree is clean.
 - LikeC4 is pinned in `mise.toml [env] LIKEC4_VERSION`, not `[tools]` (it is not in the mise registry; every call is `pnpm dlx`). Bump only to a release at least 7 days old -- the pnpm release-age gate refuses younger ones and the failure reads as a resolution error, not a LikeC4 error.
 - `.mcp.json` uses `${CLAUDE_PROJECT_DIR}`, not `${workspaceFolder}`: Claude Code does not expand the VS Code variable and passes it through literally.
 - The first `mise run check` on a clean machine downloads ~120 MB of LikeC4; it is cached after that. There is no SVG export -- diagrams are committed as Mermaid so GitHub renders them; PNG needs Playwright and is not in the gate.
@@ -91,6 +94,16 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - The development machine has `core.autocrlf=true`; `.gitattributes` (`* text=auto eol=lf`) overrides it, so every text file is LF in the working tree too. A clone made before `.gitattributes` existed still holds CRLF files: refresh them once with `git ls-files -z | xargs -0 rm -f && git checkout -- .` on a clean tree. A file that `git status` lists as modified while `git diff` is empty has CRLF on disk; that is a line-ending problem, not a content change.
 - LikeC4 writes CRLF on Windows. `scripts/arch-gen.sh` strips the carriage returns before splicing the README; without that, every Windows gate run dirtied `docs/architecture/`.
 - The `likec4` MCP server can time out on start. The fallback is reading `docs/architecture/*.c4` directly and `mise run arch:validate`.
+- Do not pipe `mise run check` or `mise run gradle` into `tail` or `head` from Git Bash: the Gradle daemon it starts inherits the pipe and keeps it open, so the command never returns. Redirect to a file under `build/` and read that.
+- Command-line tools 24's `sdkmanager` is a deprecated wrapper that downloads the newest Android CLI (unpinned) and ignores `--licenses`. `scripts/android-sdk.sh` installs a pinned Android CLI by SHA-256 instead and always passes `--sdk="$ANDROID_HOME"`: without it the CLI uses the SDK in the user profile.
+- `ANDROID_USER_HOME` (`.android-user/`, gitignored) holds the pinned CLI, the debug signing key the Android Gradle plugin generates, and its analytics opt-out. Deleting it makes a new debug key, and a debug APK built with it will not install over one built with the old key.
+- Gradle is pinned to 9.7.1, not the newest 9.9: Kover 0.9.11 calls APIs that Gradle 9.8 and 9.9 deprecate, and `org.gradle.warning.mode=fail` turns that into a failure. Lint reports "a newer version of Gradle is available" as an informational note; that is expected. Move both once a Kover release carries the fix (Kover issues 836 and 842).
+- detekt runs as a plain program (`detekt` task in the root `build.gradle.kts`), not as its Gradle plugin, which calls deprecated Gradle APIs. detekt 1.23.8 parses with Kotlin 2.0.21: Kotlin syntax newer than 2.0 fails to parse, and that is the signal to move to detekt 2.
+- The Gradle Kotlin DSL deprecates `by configurations.creating` (Gradle 9.6). With `org.gradle.kotlin.dsl.allWarningsAsErrors` that fails the build script; use `configurations.create("name")`.
+- On JDK 25, ktlint and detekt print `sun.misc.Unsafe` "terminally deprecated" warnings from the Kotlin compiler they embed. They come from the tools' internals, fail nothing, and are left visible rather than silenced.
+- The Android Gradle plugin defaults to Build Tools 36.0.0, which `mise run sdk` does not install; `buildToolsVersion` in `app/build.gradle.kts` names the installed 37.0.0. Bump the two together.
+- Robolectric runs offline against `android-all-instrumented`, resolved by Gradle from the version catalog (`robolectricAndroidAll`), so it never downloads into `~/.m2`. Bump it with Robolectric: the matching version is in Robolectric's `DefaultSdkProvider` table.
+- androidx.core adds `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` to the merged manifest; `app/src/main/AndroidManifest.xml` removes it (spec section 7 allows no other permission). Code that calls `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` would crash on API 26 to 32 without it.
 
 ## If you break something
 
