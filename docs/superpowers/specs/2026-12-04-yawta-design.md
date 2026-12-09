@@ -1,0 +1,417 @@
+# yawta design spec
+
+- Status: DRAFT. Every section is proposed and nothing is locked. The planning session (`/new-goal-loop`) owns locking sections, `GOAL.md`, and the phase work orders.
+- Date: 2026-12-04.
+- Provenance: written before `/new-goal-loop` ran, in a session that had no Android toolchain, no emulator, and no access to the agent-ops plugin. Nothing in this document has been compiled or run. Checked so far: the plan file schema and the sample plan validate against each other, and the reference page's script passes a syntax check.
+- Versions: tool and library versions are deliberately not pinned here. Pin the latest stable releases when Phase 1 starts and record them in `mise.toml` and `gradle/libs.versions.toml`.
+- Companion files: `docs/reference/plan.schema.json` (plan file format), `docs/reference/sample.plan.json` (synthetic sample plan), `docs/reference/plan-viewer.html` (behaviour and visual reference, rendered from the sample plan).
+
+## 0. How to use this document
+
+1. Do Phase 0 in section 13 first: cut the template (values in Appendix A) and run the planning session with this document as its design input.
+2. Settle the open decisions in section 14 with the owner before locking anything. D-2 (application id) is permanent once the first release is installed.
+3. Where this document and `docs/reference/plan-viewer.html` disagree, this document wins. Where this document and `CLAUDE.md` or `TESTING.md` disagree, those files win and this document gets fixed.
+
+## 1. Goal
+
+yawta is a native Android companion for one fixed weekly workout plan. It replaces a single-page web reference (the page in `docs/reference/plan-viewer.html` shows the same behaviour with a sample plan). The reasons for going native: the app is easy to find on the phone, its data does not depend on a browser cache, and it can use notifications and alarms.
+
+v1.0.0 is done when all of these hold:
+
+1. A signed APK is published on this repo's GitHub Releases by the pipeline, and it installs over the previous release without losing data.
+2. The app shows an imported plan: today's session, the week, every block and item, and the notes.
+3. Set and check tracking, and the tracked values of each session (weight, speed, incline, heart rate, or whatever the plan defines), persist across restarts, updates, and reboots and can be read back in a log.
+4. Rest and hold timers alert the user when the phone is locked or the app is in the background.
+5. A reminder notification arrives before each scheduled session.
+6. The gate (`mise run check`) is green with unit, integration, and end-to-end layers, and a pull request cannot merge into `main` unless the CI copy of the gate passes.
+
+Not in v1: accounts, network access, sync, a plan editor, multiple active plans, charts and trend screens, a home screen widget, Health Connect, Wear OS, Play Store distribution, other platforms. Section 16 lists what is planned for later.
+
+## 2. Constraints
+
+- C-1 Public repository. No personal plan content, schedules, places, or health details in tracked files, fixtures, screenshots, pull request text, or commit messages. The bundled plan and every fixture are synthetic. The owner's real plan is a private JSON file that the owner imports on the device. Agents never need to read it and must not ask for it.
+- C-2 Offline. The app declares no `INTERNET` permission in v1. A gate step fails if the merged manifest gains one.
+- C-3 Template rules. `CLAUDE.md` and `TESTING.md` apply in full: everything through `mise`, warnings are errors, no skipped or silenced tests, a coverage floor enforced by the gate, ASCII-only docs, SHA-pinned actions, conventional commits, changelog discipline, architecture model updated with the code.
+- C-4 Distribution is sideloading from GitHub Releases. In-place updates need one stable signing key for the life of the app.
+- C-5 Platform: Kotlin only, minSdk 26, compileSdk and targetSdk at the latest stable API level when Phase 1 starts.
+- C-6 Development machines may lack hardware virtualization. CI is the authority for end-to-end tests (see D-4).
+- C-7 Secrets never pass through an agent transcript. The signing key is created, stored, and uploaded by the owner (section 12.5).
+
+## 3. Decisions
+
+| ID | Topic | Choice | Why | Rejected |
+|---|---|---|---|---|
+| K-01 | UI stack | Kotlin, Jetpack Compose, Material 3, single activity | Native, and testable both on the JVM and on a device | XML views; Compose Multiplatform (no second platform planned); cross-platform frameworks (not native) |
+| K-02 | Modules | One Gradle module `app` with layered packages; `domain` has no Android imports, enforced by a test | Smallest build that still keeps the rules unit-testable | Multi-module split (revisit if build time or boundaries demand it) |
+| K-03 | Plan content | Data, not code: a versioned JSON plan file imported at runtime; a synthetic sample is bundled | C-1, and plans change without a release | Hardcoded plan; build-time private overlay (the release APK is public) |
+| K-04 | Persistence | Jetpack DataStore with kotlinx.serialization JSON serializers; the active plan as an app-private file | Tiny data, atomic writes, corruption handler | Room (revisit with the weight log); SharedPreferences |
+| K-05 | Time | `java.time` with an injected clock, zone provider, and monotonic time source | Deterministic tests for week, DST, and timer logic | Direct calls to system time |
+| K-06 | Alerts | `AlarmManager` exact alarms; no foreground service; no WorkManager | A 60-second timer and a wall-clock reminder are alarm-shaped | WorkManager (minutes of slack); foreground service (heavier, typed declarations) |
+| K-07 | Dependency injection | Manual `AppContainer` owned by the `Application`, constructor injection | No code generation, trivial test doubles | Hilt, Koin |
+| K-08 | Test stack | JUnit 4 on JVM and device, Robolectric for JVM integration, Compose UI test, UiAutomator for system UI | One runner family across all layers | Mixed JUnit 4 and 5 |
+| K-09 | Static analysis | ktlint, detekt, Android Lint, Kotlin and Gradle warnings as errors | TESTING.md green rule | Baselines or suppress files |
+| K-10 | Coverage | Kover verify rules inside the gate | TESTING.md coverage rule | Coverage as a report only |
+| K-11 | Releases | Signed APK built only by CI from a `vX.Y.Z` tag whose commit is on `main` | One reproducible path to an installable build | Local release builds as the normal path |
+| K-12 | Versioning | SemVer tags; `versionName` is the tag without `v`; `versionCode = major * 1000000 + minor * 1000 + patch` | Deterministic and monotonic; minor and patch must stay below 1000 | Run-number version codes |
+| K-13 | Minimum Android | minSdk 26 | `java.time` and notification channels without desugaring or branches | Lower API levels |
+
+## 4. Behaviour
+
+Terms: a plan has day types; the week maps each weekday to one day type; a day type lists blocks; a block lists items. An item is either `sets` (N circles) or `check` (one toggle). Section 5 defines the file format.
+
+- F-01 App shell. Bottom navigation with four destinations: Plan (start), Log, Notes, Settings. While a timer is active, a timer bar sits above the navigation bar on every destination.
+- F-02 Week model. The current week is Monday to Sunday containing today's local date. `selectedDay` is today on cold start and resets to today whenever the local date changes. The user can select any day of the current week. The selection is not persisted.
+- F-03 Header and today card. The header shows the plan name, tagline, and summary. The today card shows "Today is <weekday>", the day type's summary, and one more line: when today has items, "Next up: <name of the first item of today that is not done, in plan order>." or "Everything is done for today."; when today has no items, "Next session: <weekday> at <start time>, <day type label>." for the first of the next seven days whose day type has a session, or nothing when no day type has a session.
+- F-04 Week strip. Seven buttons, Monday to Sunday, each with the short weekday name and the day type label. States: today (accent outline), selected (inverted colors), complete (check glyph) when the day has at least one item and all are done. Tapping selects the day.
+- F-05 Day plan. Title "Today's plan" when the selected day is today, else "<Weekday>'s plan". Progress text "<done> of <total> done" and a progress bar; both hidden when the day has no items. Blocks render in the day type's order with title, optional meta text, the sets option control when `showSetsOption` is true, and items numbered from 1 within each block. A day type with no blocks renders one card with "<label> day" and the summary.
+- F-06 Item. Name, dose (accent color), cue (muted), then an actions row. A done item shows its name struck through and is announced as done.
+- F-07 Sets item. Shows circles 1..N where N is the current sets option value. The stored value `count` is an integer from 0 to the largest choice. Tapping circle n sets `count` to n - 1 when `count == n`, else to n. Circle i is filled when i <= `count`. The item is done when `count >= N`. When a tap increases `count`, the rest timer starts with the item's `restSeconds` (else the plan's `defaultRestSeconds`, else 60) and the label "Rest"; a rest of 0 starts no timer. Changing N never rewrites stored counts.
+- F-08 Check item. One toggle between 0 and 1. Label "Mark done" when 0 and "Done" with a check glyph when 1.
+- F-09 Item timers. Each timer on an item renders a button "Start <duration>" (for example "Start 20 seconds", "Start 1 minute 30 seconds") that starts a countdown with that timer's label.
+- F-10 Timer. One active timer for the whole app; starting another replaces it. The bar shows the remaining time as m:ss (ceiling of the remaining seconds, 0:00 at the end), the label, a Stop button, and linear progress. At the end the label reads "<label> finished", the device vibrates once for 200 ms, and the bar hides after 4 seconds unless a new timer started. The timer survives rotation, navigation, backgrounding, and process death. While the app is not in the foreground, an ongoing silent notification shows the system countdown with a Stop action, and at the end an alert notification "<label> finished" replaces it (vibration, no sound unless enabled in Settings). Without the notification permission the timer still works in the app and nothing is posted. A timer does not survive a reboot.
+- F-11 Sets option. A plan-level control showing the plan's choices with the plan's labels. The chosen value is stored per plan id and defaults to the plan's default.
+- F-12 Notes. Renders the plan's note sections in order: a heading, then blocks of type subheading, paragraph, numbered list, bulleted list, definition list, and footnote. Paragraphs and list entries may start with a bold lead.
+- F-13 Settings. Plan: name, id, item count, Import plan, Restore sample plan. Reminders: on/off, lead time before the session start (0, 15, 30, 45, or 60 minutes; default from the plan, else 30), notification permission state with a button that requests it or opens system settings. Timers: alert sound on/off (default off). About: version name, version code, commit, open source licenses.
+- F-14 Plan import. Two entry points with one flow: the system document picker from Settings, and the system share sheet ("share to yawta") for JSON files. The flow reads at most 262144 bytes, parses, validates (section 5), and on failure shows the first error and the error count and keeps the current plan. On success it shows a confirmation with the plan name, the number of training days, and the item count, then replaces the active plan atomically. Progress stored for other plan ids or item ids is kept. While the bundled sample is active the Plan screen shows a banner "Sample plan. Import your own in Settings."
+- F-15 Reminders. For each day whose day type has `session.start`, one notification at the start time minus the lead, in local time: title "<day type label> at <start time>", text = the day type summary; tapping it opens the app on today. Reminders are scheduled only when they are enabled and the notification permission is granted. Only the next upcoming reminder is ever scheduled. It is recomputed on app start, after a reminder fires, on any settings change, on plan import, on boot completed, on time set, on time zone change, and on package replaced.
+- F-16 Day rollover. When the local date changes (midnight, time zone change, manual clock change) the screen updates immediately if visible and otherwise on resume.
+- F-17 Persistence. Progress is keyed by plan id, ISO local date, and item id, and is never pruned in v1. It survives restarts, updates, and reboots.
+- F-18 Accessibility. Touch targets are at least 48dp. Set circles announce "Set 2 of 3, done". Week buttons announce "Monday, Legs, today, complete". Text scales to font scale 2.0 without clipping or overlap. No meaning is carried by color alone. Start and end paddings are used so right-to-left layouts work.
+- F-19 Theme. Light and dark themes from the tokens in section 8, following the system setting.
+- F-20 Tracked values. An item may define up to four tracked fields in the plan (`track`): for example weight on a sets item, or speed, incline, and heart rate on a walk. Each field renders under the item as a labelled number input with its unit; a field with a `step` also gets minus and plus buttons. The value shown for a date is, in order: the value stored for that date; else, unless the field says `carry: false`, the most recent value stored on an earlier date; else the field's `start`; else empty. A shown value is written to the day (so it enters the log) when the user edits it, or when the item gains a set or is marked done on that day; fields with `carry: false` are only ever written by an edit. Clearing an input removes the stored value. Under the inputs one line reads "Last time: <value> <unit> on <date>." for the first field, or says that no earlier session is logged. Values are non-negative numbers below 100000, shown with at most two decimals.
+- F-21 Log. A screen listing every date that has any progress or tracked value, newest first, for the active plan. Each entry shows the date and one line per item: name, tracked values with units, and sets done or "not marked done". The list loads lazily and is read-only in v1; values are corrected by selecting the day on the Plan screen when it is in the current week.
+
+## 5. Plan file format v1
+
+The structural rules are in `docs/reference/plan.schema.json` (JSON Schema 2020-12). `docs/reference/sample.plan.json` is a valid instance and is the content of the bundled sample; a test keeps the bundled asset byte-identical to it.
+
+An item may carry `track`, a list of tracked fields: `key`, `label`, optional `unit`, optional `start` value, optional `step`, optional `carry` (default true). Top level: `schemaVersion` (always 1), `id`, `name`, optional `tagline` and `summary`, optional `setsOption`, optional `defaultRestSeconds`, optional `reminderLeadMinutes`, `week`, `dayTypes`, `blocks`, optional `notes`. Unknown properties are rejected at every level. Times are 24-hour `HH:mm` local times and are displayed in the device's 12 or 24 hour format.
+
+Semantic rules on top of the schema:
+
+- V-01 `week` maps each of the seven weekday keys to a key of `dayTypes`.
+- V-02 Every block id listed in a day type exists in `blocks`.
+- V-03 Item ids are unique across the whole plan.
+- V-04 `setsOption` is present when any item has kind `sets`; its choice values are unique and ascending; `default` is one of them.
+- V-05 A day type's `session.end`, when present, is later than `session.start`.
+- V-06 A block is not listed twice in one day type (also in the schema as `uniqueItems`).
+- V-07 At most 200 items in the plan.
+- V-08 The file is at most 262144 bytes of UTF-8. A leading byte order mark is tolerated and stripped.
+- V-09 Tracked field keys are unique within an item.
+
+The validator collects up to 20 errors, each with a JSON pointer path and a rule id, and never throws on hostile input (depth, size, and type errors are reported as validation errors). A file with any other `schemaVersion` is rejected with a message that names the supported version. A future version 2 adds a migration, not a second parser path in the UI.
+
+## 6. State and persistence
+
+All state lives in app-private storage.
+
+| Store | Form | Content |
+|---|---|---|
+| Plan store | File `files/plan/active.json`, written by rename | The imported plan text exactly as validated. Absent means the bundled sample is active. |
+| Progress store | DataStore, JSON | `{ "version": 1, "plans": { "<planId>": { "<yyyy-MM-dd>": { "items": { "<itemId>": <count> }, "values": { "<itemId>": { "<fieldKey>": <number> } } } } } }` |
+| Settings store | DataStore, JSON | Reminders enabled, lead minutes, timer sound enabled, sets choice per plan id, whether the reminder prompt was shown |
+| Timer store | DataStore, JSON | The active timer or none: label, duration, end as monotonic elapsed time, the boot count when it started |
+
+- Counts read from the progress store are clamped to 0..10; a corrupt negative or huge value never reaches the UI.
+- Each DataStore has a corruption handler that resets that store to defaults and raises a one-shot message "Saved data was unreadable and has been reset". A corrupt store never crash-loops the app.
+- A corrupt or invalid `active.json` falls back to the sample plan with the same message; the bad file is kept as `active.json.bad` for inspection and overwritten by the next import.
+- Tracked values read from the progress store are dropped unless they are finite numbers from 0 up to 100000.
+- Size: about twenty numbers per day. No pruning in v1.
+- Backup (D-6): the four stores take part in Android device-to-device transfer and cloud backup.
+
+## 7. Android integration
+
+Permissions, and nothing else (a gate step compares the merged manifest against this list):
+
+| Permission | Why |
+|---|---|
+| `POST_NOTIFICATIONS` | Reminders and background timer alerts on API 33 and later (runtime permission) |
+| `USE_EXACT_ALARM` | Exact alarms on API 33 and later, granted at install |
+| `SCHEDULE_EXACT_ALARM` with `maxSdkVersion="32"` | Exact alarms on API 31 and 32 |
+| `RECEIVE_BOOT_COMPLETED` | Reschedule the reminder after a reboot |
+| `VIBRATE` | Timer finished feedback |
+
+Components: one activity (`MainActivity`, launcher, also handles `ACTION_SEND` for `application/json`), and three receivers, none exported unless a test proves a system broadcast is not delivered otherwise: `ReminderReceiver` (reminder alarm), `TimerReceiver` (timer end alarm and the notification Stop action), `SystemEventReceiver` (boot completed, time set, time zone changed, my package replaced).
+
+Notification channels: `session_reminders` (default importance), `timer_running` (low importance, silent, ongoing countdown), `timer_finished` (high importance, vibration, sound only when enabled in Settings).
+
+Alarms:
+
+- Reminder: wall-clock exact alarm (`RTC_WAKEUP`, allow while idle) for the next reminder instant computed by the domain. When `canScheduleExactAlarms()` is false, fall back to an inexact allow-while-idle alarm.
+- Timer end: elapsed-time exact alarm (`ELAPSED_REALTIME_WAKEUP`, allow while idle), so clock changes during a timer do not move it. The same fallback applies.
+- Every `PendingIntent` is immutable and uses a fixed request code per purpose, so rescheduling replaces instead of stacking.
+
+Lifecycle rules:
+
+- The process is in the foreground when `ProcessLifecycleOwner` is at least STARTED. `TimerReceiver` posts the finished notification only when it is not; otherwise the in-app bar handles it.
+- On start, the app reads the timer store: a timer from an earlier boot is discarded; a timer whose end has passed is cleared; a running timer resumes its countdown.
+- The notification permission is requested in context: the first time the user turns reminders on, and the first time a timer is started. A denial is respected; Settings shows the state and how to change it. The app never asks twice in one session.
+- After the first successful import of a plan that has at least one session, the app asks once whether to turn reminders on (D-8).
+- Known platform limit, to document for the user: after a force stop from system settings, no alarm fires until the app is opened again.
+
+## 8. UI
+
+Design tokens (the reference page uses the same values):
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| bg | `#f3f1f6` | `#16131c` | Screen background |
+| surface | `#ffffff` | `#201c29` | Cards |
+| ink | `#1e1929` | `#eee9f4` | Text, selected day, timer bar |
+| muted | `#5f5870` | `#a69fb6` | Cues, meta text |
+| line | `#dcd6e4` | `#37313f` | Dividers, outlines |
+| accent | `#a12d66` | `#f08bb8` | Today card, dose text, today outline |
+| accentSoft | `#f5e1ec` | `#3b2231` | Timer start buttons |
+| onAccent | `#ffffff` | `#24101a` | Text on accent |
+| done | `#1c7557` | `#70d1ac` | Filled circles, done buttons, progress, and nothing else |
+
+- Type: display face Bricolage Grotesque for headings and numbers, body face Atkinson Hyperlegible, both bundled as font resources with their license files (verify the licenses allow bundling before adding them; fall back to the system sans-serif otherwise). No dynamic color in v1.
+- Plan screen: header, today card (accent background), week strip, optional sample banner, day title with progress, block cards, then bottom navigation. Item rows follow the reference page: number, name and dose on one wrapping row, cue, actions.
+- Notes screen: one scrolling column of sections separated by a strong rule.
+- Settings screen: grouped rows as in F-13.
+- Edge-to-edge with correct insets. Launcher icon: adaptive with a monochrome layer.
+- All user interface strings are resources. Plan content is user data and is shown as written.
+
+## 9. Architecture
+
+Packages inside `app`:
+
+| Package | Holds | May depend on |
+|---|---|---|
+| `domain.plan` | Plan model, parser, validator | Kotlin, kotlinx.serialization |
+| `domain.schedule` | Week calendar, day resolution, next session, next reminder instant | `domain.plan`, `java.time` |
+| `domain.progress` | Count reducers, done rules, day progress, next up, week completion | `domain.plan` |
+| `domain.timer` | Timer state, remaining time, display formatting | Kotlin |
+| `data` | Plan store, progress store, settings store, timer store | `domain`, DataStore |
+| `alerts` | Alarm scheduler, notifier, receivers | `domain`, `data`, Android |
+| `ui` | Activity, navigation, screens, view models, theme | everything above |
+
+`domain` must not import `android.*` or `androidx.*`; a unit test scans the compiled classes or sources and fails on a violation. View models expose immutable state as `StateFlow` and take events as function calls. Time enters only through injected providers.
+
+```mermaid
+graph LR
+  user([User]) --> ui[yawta.ui]
+  ui --> domain[yawta.domain]
+  ui --> planStore[(yawta.planStore)]
+  ui --> stateStore[(yawta.stateStore)]
+  ui --> alerts[yawta.alerts]
+  alerts --> domain
+  alerts --> planStore
+  alerts --> stateStore
+  alerts --> android[Android OS]
+  android -.-> alerts
+  user --> releases[GitHub Releases]
+```
+
+LikeC4 elements by FQN. Section 13 says which phase adds each one; the model starts with only `user` and `yawta`.
+
+| FQN | Kind | Description | Technology |
+|---|---|---|---|
+| `user` | actor | The person who follows the plan | |
+| `yawta` | system | The Android app | |
+| `yawta.ui` | component | Screens, navigation, view models | Kotlin, Jetpack Compose |
+| `yawta.domain` | component | Plan, schedule, progress, timer, and reminder rules | Kotlin, no Android imports |
+| `yawta.planStore` | datastore | Active plan file and the bundled sample | App-private file, kotlinx.serialization |
+| `yawta.stateStore` | datastore | Progress, settings, timer | Jetpack DataStore |
+| `yawta.alerts` | component | Alarm scheduling, receivers, notifications | AlarmManager, NotificationManager |
+| `android` | system, `#external` | Alarms, notifications, document picker, share sheet | Android OS |
+| `releases` | system, `#external` | Signed APK distribution | GitHub Releases |
+
+Relationships: `user -> yawta.ui` uses; `yawta.ui -> yawta.domain`; `yawta.ui -> yawta.planStore` reads and writes; `yawta.ui -> yawta.stateStore` reads and writes; `yawta.ui -> yawta.alerts` starts and stops timers, reschedules reminders; `yawta.alerts -> yawta.domain`; `yawta.alerts -> yawta.planStore` reads; `yawta.alerts -> yawta.stateStore` reads and writes; `yawta.alerts -> android` schedules alarms and posts notifications; `android -> yawta.alerts` (async) delivers alarms and system broadcasts; `user -> releases` downloads the APK.
+
+## 10. Toolchain and gate
+
+- `mise.toml [tools]`: add a pinned JDK (current LTS). Keep `usage`, `node`, `pnpm`. No Gradle tool entry: Gradle comes from the committed wrapper with `distributionSha256Sum` set, and the wrapper is invoked only from mise tasks and `scripts/check.sh`.
+- Android SDK: `scripts/android-sdk.sh` (a `#USAGE` script, task `mise run sdk`) installs pinned command-line tools after verifying their SHA-256, then the platform, build tools, platform tools, and for end-to-end runs the emulator and one system image. `ANDROID_HOME` is set in `mise.toml [env]` to a gitignored directory. License acceptance is an explicit flag on the script, never implicit (D-5).
+- Gradle: Kotlin DSL, version catalog, configuration cache on, `org.gradle.warning.mode=fail`, repositories limited to `google()` and `mavenCentral()` plus the plugin portal for plugins.
+- Warnings as errors: Kotlin `allWarningsAsErrors`, Android Lint `warningsAsErrors` and `abortOnError` with no baseline file, detekt with `maxIssues: 0`.
+- Version inputs: Gradle properties `yawta.versionName`, `yawta.versionCode`, `yawta.commit`; defaults `0.0.0-dev`, `1`, `dev`.
+- Signing inputs: environment variables `YAWTA_KEYSTORE_FILE`, `YAWTA_KEYSTORE_PASSWORD`, `YAWTA_KEY_ALIAS`, `YAWTA_KEY_PASSWORD`. When they are absent the release build is produced unsigned, so the gate can still exercise the minified build.
+
+Gate steps in `scripts/check.sh`, in this order, each also runnable alone as `mise run check -- <step>`:
+
+| Step | Runs | Fails when |
+|---|---|---|
+| `fmt` | ktlint check, no writes | Any formatting difference |
+| `lint` | detekt, Android Lint for debug and release | Any finding or warning |
+| `banned` | grep rules | `@Ignore`, `@Disabled`, `assumeTrue`, `assumeFalse`, `@Suppress`, `@SuppressLint`, `noinspection`, or `tools:ignore` without an issue link on the same line; a test method whose name does not start with a taxonomy tag; a lint baseline file |
+| `test` | JVM unit and Robolectric tests | Any failure |
+| `cover` | Kover verify and report | Coverage below the floors in section 11 |
+| `build` | Debug APK and minified release APK; manifest check | Build failure; a permission outside section 7; an `INTERNET` permission |
+| `e2e` | Instrumented tests on a connected device, else on a Gradle managed device | Any failure; no device and no virtualization (it fails, it does not skip) |
+| `arch` | Existing LikeC4 step | Invalid, unformatted, or stale model |
+
+Flip the dirty-tree banner in `check.sh` to a hard failure once review lanes run, as its comment already says.
+
+## 11. Test strategy
+
+Rules from `TESTING.md` apply as written. This section says how they map to Android.
+
+Layers:
+
+- Unit (JVM, no Android): everything in `domain`. Table-driven tests over reducers, the validator, the week calendar, next session, next reminder instant, and timer formatting. Fake clock, fixed zones.
+- Integration (JVM, Robolectric): stores against real DataStore files in a temp directory, including corruption recovery and two instances over the same files as a stand-in for process death; the alarm scheduler against the shadow alarm manager; the notifier against the shadow notification manager; receivers driven by broadcast intents; view models over real stores with a fake clock; Compose UI tests for every screen; the import flow over a real content stream.
+- End-to-end (device or emulator): Compose UI test plus UiAutomator, with animations disabled and no retries.
+- Manual: only what automation cannot reach, in `app/src/test/manual/` in the agent-ops manual-test format.
+
+Test names start with a taxonomy tag and an underscore so one grep finds them on both JVM and device: `happy_`, `sad_`, `raging_`, `edge_`, `corner_`. Appendix B seeds the cases. A feature is not done until every applicable tag is covered.
+
+Coverage floors, enforced by `cover`: `domain` at least 95 percent of lines and 90 percent of branches; the whole app excluding `ui` composables and generated code at least 85 percent of lines. Exclusions are listed in the build file with a one-line reason each and stay tiny: generated code, Compose previews, and the activity entry point.
+
+End-to-end cases (keep this list at ten or fewer; every other behaviour belongs in a lower layer):
+
+| ID | Tag | Case |
+|---|---|---|
+| E2E-01 | happy | Cold start shows the sample plan, the sample banner, and today |
+| E2E-02 | happy | Tapping sets and checks updates progress, next up, and the week strip; state survives activity recreation |
+| E2E-03 | edge | State written by one instrumentation run is present in a second run after the process was killed (two invocations inside the `e2e` step) |
+| E2E-04 | happy | A short timer counts down in the bar, shows the finished state, and hides |
+| E2E-05 | happy | With the app in the background, the finished notification appears in the shade when a timer ends |
+| E2E-06 | happy | A reminder for a session a few minutes ahead appears, and tapping it opens the app on today |
+| E2E-07 | sad | Notification permission denied: timers still work in the app, Settings shows the state, nothing is posted |
+| E2E-08 | happy | A plan shared to the app as a JSON file is validated, confirmed, and becomes the active plan |
+| E2E-09 | sad | An invalid plan shared to the app shows the first error and leaves the active plan unchanged |
+
+E2E-04 to E2E-06 use test plans with timers and sessions seconds or minutes away; they are pushed through the share intent, never bundled in the release.
+
+Manual tests (each file names what blocks its automation):
+
+| ID | Check | Blocked by |
+|---|---|---|
+| MT-001 | Install the new release over the previous one on a real phone; data is intact | Needs two signed releases and a physical device |
+| MT-002 | A reminder arrives on time while the phone has been idle and unplugged | Doze and vendor battery behaviour are not reproducible on an emulator |
+| MT-003 | A timer finished alert arrives with the screen locked | Same |
+| MT-004 | The reminder still fires after a reboot | Reboot inside instrumentation is not possible |
+| MT-005 | Import through the system document picker | System picker UI differs by device and API level |
+
+## 12. CI/CD
+
+```mermaid
+graph TD
+  pr[Pull request] --> check[CI job: check]
+  check -->|required by the main ruleset| merge[Merge commit on main]
+  merge --> tag[Tag vX.Y.Z on a main commit]
+  tag --> guard[release: guard]
+  guard --> gate[release: full gate]
+  gate --> build[release: signed build]
+  build --> publish[release: GitHub Release]
+```
+
+### 12.1 CI workflow (`.github/workflows/ci.yml`, extended)
+
+- Triggers stay `pull_request`, `push` to `main`, and `workflow_call`. Permissions stay `contents: read`. Add a concurrency group per ref that cancels superseded pull request runs. Add `timeout-minutes`.
+- Keep one job named `check`. Its name is the required status check, so the gate locally and the gate in CI are the same command.
+- Steps: checkout; mise install; Gradle setup with caching and wrapper validation; the existing pnpm dlx cache; enable KVM for the runner user; restore the AVD cache; start an emulator with an emulator runner action and run `mise run check` as its script; upload test reports, the coverage report, and the debug APK even on failure.
+- Every action is pinned to a full commit SHA with a version comment, like the existing steps.
+- No secrets are available to this job. Never use `pull_request_target`.
+
+### 12.2 Merge enforcement
+
+- Rulesets as code: `.github/rulesets/main.json` and `.github/rulesets/tags.json`, applied by `scripts/rulesets.sh` through `gh api` (create or update by name, idempotent). Applying needs repository admin rights and is an owner-approved step.
+- `main` ruleset: pull request required (zero approvals, since there is one maintainer), required status check `check` with the branch up to date, merge commits as the only merge method, no force pushes, no deletion, no bypass actors.
+- Tag ruleset for `v*`: no update, no deletion, no force push. Creation stays allowed.
+- Repository settings to match: merge commits only, delete branch on merge.
+- Consequence for the phase loop: after the ruleset is applied, nothing is pushed to `main` directly. A phase branch is pushed, a pull request is opened, CI must pass, and the pull request's merge commit is the phase's `--no-ff` merge. Changelog entries are committed on the phase branch.
+
+### 12.3 Release workflow (`.github/workflows/release.yml`, new)
+
+Trigger: push of a tag matching `v[0-9]+.[0-9]+.[0-9]+`.
+
+1. `guard`: full-history checkout. Fails unless the tagged commit is an ancestor of `origin/main`, the tag is strict SemVer, the version is greater than every existing release, minor and patch are below 1000, and `CHANGELOG.md` has a section for exactly this version.
+2. `gate`: calls `ci.yml` through `workflow_call` on the tagged commit.
+3. `build` (needs both, runs in the `release` environment): writes the keystore from the secret to the runner temp directory, builds the release APK with the version properties, verifies the signature with `apksigner`, compares the signing certificate SHA-256 with the repository variable `YAWTA_CERT_SHA256`, names the file `yawta-<version>.apk`, writes `yawta-<version>.apk.sha256`, and removes the keystore in an always-run step.
+4. `publish` (`contents: write`): fails if a release for the tag already exists; otherwise creates the GitHub Release with `--verify-tag`, the APK, the checksum, and notes taken from the changelog section by `scripts/changelog-section.sh`. Optional: a build provenance attestation.
+
+A failed release is fixed by a new patch version, never by moving a tag.
+
+### 12.4 Changelog and version flow
+
+Keep a Changelog stays the source of release notes. The release pull request renames `[Unreleased]` to `[x.y.z] - <date>` and opens a new empty `[Unreleased]`. Tagging follows the agent-ops release-prep flow; this document only defines what CI does once a tag reaches GitHub.
+
+### 12.5 Signing key (owner only)
+
+1. The owner generates one keystore with `keytool` (RSA 4096, validity 10000 days), and stores the file and its passwords in the password manager.
+2. The owner creates the `release` environment and sets its secrets from files or standard input, never as command arguments: `YAWTA_KEYSTORE_B64`, `YAWTA_KEYSTORE_PASSWORD`, `YAWTA_KEY_ALIAS`, `YAWTA_KEY_PASSWORD`.
+3. The owner sets the repository variable `YAWTA_CERT_SHA256` to the certificate digest printed by `keytool -list -v`.
+4. For local signed builds, a gitignored `fnox.toml` maps the same names; run `fnox exec -- mise run release:build`.
+
+An agent prepares `docs/release.md` with these commands and never runs them. Losing the key means users must uninstall and reinstall, which deletes app data.
+
+## 13. Phase roadmap
+
+Proposed; the planning session may merge or split phases. Every phase from 2 on ends with a tagged release that the owner can install, so progress is visible on the phone early.
+
+| Phase | Slug | Delivers | Exit | Release | Architecture adds |
+|---|---|---|---|---|---|
+| 0 | `template-cut` | README steps 1, 4, 5, 7 with Appendix A values; planning session; decisions in section 14 | Gate green; `GOAL.md` exists | none | `yawta` renamed from `project` |
+| 1 | `skeleton-and-gate` | JDK pin, SDK script, Gradle wrapper and catalog, an app that shows its name, `AppContainer`, one real test per layer, every gate step wired, CI job with emulator, `<toolchain>` and `<gate-steps>` filled | `mise run check` green locally and in CI including `e2e` | none | `yawta.ui` |
+| 2 | `release-and-enforcement` | Signing config, `release.yml`, changelog script, rulesets and apply script, `docs/release.md`, MT-001 | v0.1.0 published by the pipeline and installed; a pull request with a failing test is shown to be unmergeable | v0.1.0 | `releases` |
+| 3 | `plan-view` | Plan model, parser, validator, week calendar, bundled sample, read-only Plan and Notes screens, theme and fonts | F-02 to F-06 (no interaction), F-12, F-19 | v0.2.0 | `yawta.domain`, `yawta.planStore` |
+| 4 | `plan-import` | Settings plan section, picker and share import, error and confirm flows, sample banner | F-13 plan part, F-14; the owner imports a private plan on the device | v0.3.0 | `android` |
+| 5 | `tracking` | Reducers, progress and settings stores, sets and check interaction, progress, next up, week completion, sets option, rollover, tracked values with carry-forward, Log screen | F-03, F-07, F-08, F-11, F-16, F-17, F-20, F-21 | v0.4.0 | `yawta.stateStore` |
+| 6 | `timers` | Timer state and bar, timer store, end alarm, running and finished notifications, permission flow, sound setting | F-09, F-10 | v0.5.0 | `yawta.alerts` and its two relationships with `android` |
+| 7 | `reminders` | Next reminder computation, scheduling, system event receiver, reminder settings and prompt, MT-002 to MT-004 | F-15, F-13 reminder part | v0.6.0 | none (new behaviour inside `yawta.alerts`) |
+| 8 | `hardening` | Accessibility pass, backup rules, About screen, user docs (install, update, write a plan file), all manual tests run | Section 1 success criteria all hold | v1.0.0 | none |
+
+## 14. Open decisions
+
+| ID | Question | Default if nobody objects |
+|---|---|---|
+| D-1 | Launcher label | `yawta` |
+| D-2 | Application id (permanent after the first installed release) | `com.infiniteroomlabs.yawta` |
+| D-3 | May planning commits go straight to `main` before the ruleset exists | Yes; the ruleset is applied in Phase 2 |
+| D-4 | Can the development machine run an emulator or reach a phone over adb | `e2e` stays inside `mise run check`. If neither is possible, decide explicitly between fixing that and moving `e2e` to a CI-only gate; do not let it skip silently |
+| D-5 | Who accepts the Android SDK licenses | The owner, by passing the accept flag to the SDK script once |
+| D-6 | Android backup of app data | On |
+| D-7 | Who merges pull requests and pushes release tags | The owner; an agent only with the owner's go-ahead per release |
+| D-8 | Reminder default | Off until the user says yes to the one-time prompt after the first import |
+| D-9 | Dependency update bot | None in v1; revisit with a seven-day minimum release age |
+
+## 15. Risks and gotchas
+
+- R-1 Exact alarm rules differ by API level and change between Android releases. Re-read the behaviour changes for the target API at Phase 6 and adjust section 7 before coding.
+- R-2 Vendor battery managers can delay alarms. Only MT-002 and MT-003 on the real device prove delivery.
+- R-3 Emulator tests in CI are slow and can flake. Keep the end-to-end list short, cache the AVD, never add retries; a flaky test is a bug in the test or the app.
+- R-4 Signing key loss or leak (section 12.5). Decide the storage before Phase 2.
+- R-5 A ruleset with no bypass also blocks the fix for a broken pipeline. Fixes go through pull requests; the last resort is the owner disabling the ruleset by hand, then re-applying it with the script.
+- R-6 The required check is the job name `check`. Renaming or splitting the job needs the ruleset file changed and re-applied after the new name exists on `main`.
+- R-7 The template's placeholder grep cannot come back empty (Appendix A).
+- R-8 Screenshots and recordings in pull requests and docs use the sample plan only (C-1).
+- R-9 The reference page keeps one static copy of each block, prunes progress to the current week, and predates tracked values (F-20, F-21); the app renders per-day lists, keeps history, and implements both.
+- R-10 Minor and patch numbers are capped at 999 by the version code formula.
+- R-11 Phases 1 and 2 build pipeline before product. That is deliberate: every later phase ships through the same path.
+
+## 16. Later
+
+1. Trends over the log (charts per tracked field), a hint when every set reached the top of the rep range, and log export.
+2. Home screen widget with today's session and next up.
+3. Health Connect: write a session when a day is completed.
+4. External signals in the reminder, such as how busy the venue is right now. This is the first feature that needs network access and revisits C-2.
+5. In-app plan editor and more than one stored plan.
+
+## Appendix A. Template cut values (Phase 0)
+
+| Placeholder | Value |
+|---|---|
+| `<project>` | `yawta` |
+| `<one-line-description>` | Native Android companion for a weekly workout plan: today's session, set tracking, timers, and session reminders. |
+| `<repo>` | `yawta`. The clone URL in `README.md` also needs the real owner, since this repo is not under the organization named in the template text. |
+| `<slug>` | `yawta` in `docs/architecture/likec4.config.json`. Rename the LikeC4 element id `project` to `yawta` in `model.c4` and `views.c4`; the generated file `project.mmd` is then replaced by a file named after the new view id, so delete the old one in the same commit. |
+| `<toolchain>` | Fill in Phase 1, once true: Kotlin and Jetpack Compose on a mise-pinned JDK; Gradle through the committed wrapper, invoked only from mise tasks and `scripts/check.sh`; Android SDK through `mise run sdk`. |
+| `<gate-steps>` | Fill in Phase 1, once true: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`. |
+| `<testdir>` in `TESTING.md` | `app/src/test` (not covered by the README's grep). |
+
+- Model at the cut: actor `user` and system `yawta` with its description only. Remove the seeded `api` and `store` placeholders; components are added by the phase that builds them.
+- Changelog: truncate the template history to an empty `[Unreleased]`, keeping any yawta entries.
+- `docs/progress.md`: set the date, replace the ledger row with the roadmap rows, and point "Next action" at the first phase.
+- Known template inconsistency: the README says the placeholder grep must print nothing, but its pattern also matches the notation `phase-<n>/<slug>` in `CLAUDE.md` and in the `docs/progress.md` ledger header, which the README says are not placeholders. Either narrow the grep or reword those two lines; report it upstream to the template.
+- README steps 2 and 3 (pin the toolchain, fill in `check.sh`) cannot be completed at the cut because they need product code. They are Phase 1.
+
+## Appendix B. Test seeds by tag
+
+- happy: a tracked field shows its start value on the first day, the stored value on that day, and the last earlier value on a later day; completing a set writes the shown weight into the day; the log lists days newest first; tapping circle 1 from 0 gives 1 and requests the rest timer; the last circle makes the item done; day progress counts done items; next up skips done items; a day with all items done is complete in the week strip; the sample plan parses and validates; the next reminder is today when now is before start minus lead; an import replaces the plan and keeps old progress.
+- sad: a week key is missing; a day type or block reference is unknown; item ids repeat; `setsOption` is missing while sets items exist; `schemaVersion` is 2; the file is empty or not JSON; the import is cancelled; notifications are denied so nothing is scheduled; exact alarms are not permitted so the inexact fallback is used.
+- raging: a 5 MB file; nesting 100000 levels deep; 10000 items; strings with control characters, direction overrides, or lone surrogates (written as escapes in fixtures); negative or overflowing numbers; a progress store holding counts of -5 and 2147483647; a store file replaced with random bytes; 1000 timer starts in a row leave exactly one alarm and one notification; the clock is set back an hour while a timer runs; a share intent with a URI the app cannot read.
+- edge: Monday 00:00:00 and Sunday 23:59:59 fall in the right week; a week that spans the year end; 29 February; the first day of daylight saving time when the reminder time does not exist; the last day when it occurs twice; lead 0; a session at 00:00 with a 30 minute lead puts the reminder on the previous calendar day but it still describes the session's day; one day type on all seven days; a day with a session and no items; a single sets choice of 1; rest of 0 seconds; a 1 second timer; font scale 2.0 at 320dp width; a time zone change while a timer runs.
+- edge and sad for tracked values: `carry: false` never pre-fills and is never written without an edit; clearing an input removes the value and the earlier value shows again; a field with no `start` and no history is empty; a typed negative number, text, or 1e9 is rejected and the stored value is unchanged; a plan import that renames a field key keeps the old values in the store without showing them.
+- corner: daylight saving change together with a lead that crosses midnight; a plan import while a timer runs and a reminder is pending; date rollover with the app open and a timer active; the process dies between writing the new plan file and rescheduling the reminder; the sets option drops from 3 to 2 while items hold a count of 2, which makes them done without rewriting anything.
