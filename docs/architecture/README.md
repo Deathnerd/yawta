@@ -1,6 +1,6 @@
 # Architecture
 
-The architecture of <project> is modelled as code with [LikeC4](https://likec4.dev). Sources live beside this file (`spec.c4`, `model.c4`, `views.c4`); the LikeC4 workspace is the repo root and this directory is the project (`likec4.config.json`).
+The architecture of yawta is modelled as code with [LikeC4](https://likec4.dev). Sources live beside this file (`spec.c4`, `model.c4`, `views.c4`); the LikeC4 workspace is the repo root and this directory is the project (`likec4.config.json`).
 
 ## Landscape
 
@@ -13,8 +13,8 @@ title: "Landscape"
 ---
 graph LR
   User@{ icon: "fa:user", shape: rounded, label: "User" }
-  Project@{ shape: rectangle, label: "<project>" }
-  User -. "`calls`" .-> Project
+  Yawta@{ shape: rectangle, label: "yawta" }
+  User -. "`uses`" .-> Yawta
 ```
 <!-- arch:index:end -->
 

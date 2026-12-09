@@ -6,8 +6,8 @@ views {
     autoLayout LeftRight
   }
 
-  view project of project {
-    title 'Inside <project>'
+  view yawta of yawta {
+    title 'Inside yawta'
     include *
   }
 }
