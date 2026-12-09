@@ -21,7 +21,9 @@ class DomainImportRuleTest {
 
         val violations =
             classes.flatMap { (name, bytes) ->
-                constantPoolStrings(bytes).filter(::namesAndroidType).map { "$name -> $it" }
+                constantPoolStrings(bytes)
+                    .filter { namesAndroidType(it) && it !in COMPILER_INSERTED }
+                    .map { "$name -> $it" }
             }
 
         assertEquals("domain must not use android.* or androidx.*", emptyList<String>(), violations)
@@ -104,5 +106,10 @@ class DomainImportRuleTest {
         const val DOMAIN_PATH = "com/infiniteroomlabs/yawta/domain"
         const val CLASS_MAGIC = 0xCAFEBABE.toInt()
         val ANDROID_TYPE = Regex("""(^|[L\[(;])androidx?/""")
+
+        // The Compose compiler plugin runs on the whole module and marks every
+        // class with this class-file-only annotation. The source never names
+        // it, and nothing loads it at run time.
+        val COMPILER_INSERTED = setOf("Landroidx/compose/runtime/internal/StabilityInferred;")
     }
 }

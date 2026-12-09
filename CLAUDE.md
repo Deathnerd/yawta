@@ -103,6 +103,8 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - On JDK 25, ktlint and detekt print `sun.misc.Unsafe` "terminally deprecated" warnings from the Kotlin compiler they embed. They come from the tools' internals, fail nothing, and are left visible rather than silenced.
 - The Android Gradle plugin defaults to Build Tools 36.0.0, which `mise run sdk` does not install; `buildToolsVersion` in `app/build.gradle.kts` names the installed 37.0.0. Bump the two together.
 - Robolectric runs offline against `android-all-instrumented`, resolved by Gradle from the version catalog (`robolectricAndroidAll`), so it never downloads into `~/.m2`. Bump it with Robolectric: the matching version is in Robolectric's `DefaultSdkProvider` table.
+- GitHub's Ubuntu runners set `ANDROID_SDK_ROOT` to their preinstalled SDK, and the Android Gradle plugin stops when it differs from `ANDROID_HOME`. `mise.toml` unsets it (`ANDROID_SDK_ROOT = false`), so only the repository's SDK is ever used.
+- The Compose compiler stamps every class in `app`, `domain` included, with `@androidx.compose.runtime.internal.StabilityInferred`. The domain import rule ignores exactly that annotation; any other `android/` or `androidx/` name in a domain class file is a real dependency.
 - androidx.core adds `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` to the merged manifest; `app/src/main/AndroidManifest.xml` removes it (spec section 7 allows no other permission). Code that calls `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` would crash on API 26 to 32 without it.
 
 ## If you break something

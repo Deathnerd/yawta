@@ -18,6 +18,9 @@ java = "temurin-25.0.5.1+2.0.LTS"
 # `mise run sdk` (scripts/android-sdk.sh) and by nothing else. Never point this
 # at an SDK elsewhere on the machine.
 ANDROID_HOME = "{{config_root}}/.android-sdk"
+# Unset the deprecated name: GitHub's runners point it at their preinstalled
+# SDK, and the Android Gradle plugin refuses two different SDK locations.
+ANDROID_SDK_ROOT = false
 # Android tool state (the pinned Android CLI, the debug signing key that the
 # Android Gradle plugin generates for debug builds, adb keys) also stays inside
 # the repo, gitignored, instead of in the user profile.
