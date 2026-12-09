@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `GOAL.md` (the phase treadmill, Phase 1 live, approved 12-phase roadmap), the five review-gate work orders in `docs/phases/_templates/`, and the phase ledger in `docs/progress.md`
 - `mise run redact` task for the public-repo hygiene check, so it runs the same way on Windows and Linux
 - `.gitattributes`: every text file is LF in the index and the working tree on every OS (CRLF only for `.bat` and `.cmd`), and images, fonts, archives, and jars are binary; the index was renormalized and `scripts/arch-gen.sh` strips the carriage returns LikeC4 writes on Windows, so a gate run on Windows no longer dirties `docs/architecture/` (spec R-13)
+- Pinned JDK (Temurin 25 LTS) in `mise.toml`, and `ANDROID_HOME` and `ANDROID_USER_HOME` pointing at gitignored directories inside the repository
+- `mise run sdk` (`scripts/android-sdk.sh`): installs the Android command-line tools and the Android CLI after checking their pinned SHA-256, then the pinned platform, build tools, and platform tools; installing anything needs `--accept-licenses`, and a second run changes nothing
 
 ### Changed
 
