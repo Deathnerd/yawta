@@ -3,5 +3,7 @@ title: "Inside yawta"
 ---
 graph TB
   User@{ icon: "fa:user", shape: rounded, label: "User" }
-  Yawta@{ shape: rectangle, label: "yawta" }
-  User -. "`uses`" .-> Yawta
+  subgraph Yawta["`yawta`"]
+    Yawta.Ui@{ shape: rectangle, label: "UI" }
+  end
+  User -. "`uses`" .-> Yawta.Ui
