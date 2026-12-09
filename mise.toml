@@ -23,6 +23,10 @@ LIKEC4_VERSION = "1.59.2"
 description = "The gate: every check step, then a dirty-tree banner"
 run = "scripts/check.sh"
 
+[tasks.redact]
+description = "Public-repo hygiene check on the staged index; `mise run redact -- --range main..<branch>` for a branch"
+run = "scripts/redaction-check.sh"
+
 [tasks."arch:validate"]
 description = "Validate the LikeC4 model (syntax + layout drift)"
 run = "pnpm dlx --config.enable-global-virtual-store=false -y likec4@$LIKEC4_VERSION validate"

@@ -1,10 +1,10 @@
-# AGENTS.md -- <project> (for Codex)
+# AGENTS.md -- yawta (for Codex)
 
 Read `~/.codex/AGENTS.md` (global) and `./CLAUDE.md` (this repo) first. `CLAUDE.md` is the authoritative brief and applies to you too.
 
 ## What this repo is
 
-<one-line-description>
+Native Android companion for a weekly workout plan: today's session, set tracking, timers, and session reminders.
 
 ## Read-first
 

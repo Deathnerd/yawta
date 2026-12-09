@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/<user>/yawta/blob/main/docs/reference/plan.schema.json",
+  "$id": "https://github.com/InfiniteRoomLabs/yawta/blob/main/docs/reference/plan.schema.json",
   "title": "yawta plan file, schemaVersion 1",
   "description": "Structural rules for a yawta plan file. The semantic rules V-01 to V-09 in the design spec apply on top of this schema.",
   "type": "object",
