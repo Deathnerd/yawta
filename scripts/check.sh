@@ -4,13 +4,29 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
 step="${usage_step:-all}"
 
 # The gate (spec section 10). Every step is also runnable alone:
 # `mise run check -- <step>`. Gradle runs only through the committed wrapper.
 
+# --warning-mode=fail on the command line outranks any gradle.properties, the
+# one in the Gradle user home included, so no machine can relax it. Only the
+# `cover` step passes another mode (see run_cover).
 gradle() {
-  (cd "$repo_root" && ./gradlew --console=plain "$@")
+  ./gradlew --console=plain --warning-mode=fail "$@" || {
+    local status=$?
+    forget_configuration
+    return "$status"
+  }
+}
+
+# A deprecation raised while Gradle configures the build fails only the run
+# that stores the configuration cache entry: Gradle stores it anyway, and a
+# rerun reuses it without configuring, so it passes. After any failed Gradle
+# step the entries are dropped, so the next run configures (and fails) again.
+forget_configuration() {
+  rm -rf .gradle/configuration-cache || true
 }
 
 run_fmt() {
@@ -21,41 +37,59 @@ run_fmt() {
 run_lint() {
   echo "== lint =="
   # --continue: report detekt and both Lint variants even when one fails.
-  gradle --continue detekt :app:lintDebug :app:lintRelease
+  if ! gradle --continue detekt :app:lintDebug :app:lintRelease; then
+    # Lint prints only a variant's first error to the console; the text
+    # reports hold every one.
+    for report in app/build/reports/lint-results-*.txt; do
+      [ -f "$report" ] || continue
+      echo "--- $report"
+      cat "$report"
+    done
+    return 1
+  fi
 }
 
 # Files the grep rules look at: tracked and new (not ignored) sources and
 # resources, never the docs that describe the rules.
 banned_files() {
-  (cd "$repo_root" && git ls-files --cached --others --exclude-standard -- \
+  git ls-files --cached --others --exclude-standard -- \
     '*.kt' '*.kts' '*.java' '*.xml' '*.pro' '*.keep' '*.yml' '*.toml' |
-    grep -v '^docs/' | grep -v '^\.github/' | sort -u)
+    { grep -vE '^(docs|\.github)/' || true; } | sort -u
+}
+
+# banned_report <headline> <hits>: prints the hits and marks the step failed.
+banned_report() {
+  [ -n "$2" ] || return 0
+  echo "banned: $1:"
+  echo "$2"
+  failed=1
 }
 
 run_banned() {
   echo "== banned =="
-  local failed=0 files
+  local failed=0 files hits
   files=$(banned_files)
 
-  # 1. Silenced tests and suppressions need an issue link on the same line.
-  local hits
-  hits=$(cd "$repo_root" && printf '%s\n' "$files" | while IFS= read -r f; do
+  # 1. Silenced tests and suppressions need a link to an issue of this
+  #    repository on the same line. Any use-site target (@file:, @get:, ...),
+  #    bracket form (@[...]), or qualified name (@kotlin.Suppress,
+  #    @org.junit.Ignore) counts, and so does every assume*(...) call.
+  hits=$(printf '%s\n' "$files" | while IFS= read -r f; do
     [ -f "$f" ] || continue
-    grep -nHE '@Ignore|@Disabled|assumeTrue|assumeFalse|@Suppress|noinspection|tools:ignore' "$f" |
-      grep -vE 'https?://[^[:space:]]+/issues/[0-9]+' || true
+    grep -nHE '@([[:alnum:]_]+:)?(\[[^]]*)?([[:alnum:]_]+\.)*(Ignore|Disabled|Suppress)|assume[A-Z][[:alnum:]]*[[:space:]]*\(|noinspection|tools:ignore' "$f" |
+      grep -vE 'https://github\.com/InfiniteRoomLabs/yawta/issues/[0-9]+([^[:alnum:]]|$)' || true
   done)
-  if [ -n "$hits" ]; then
-    echo "banned: silenced test or suppression without an issue link on the same line:"
-    echo "$hits"
-    failed=1
-  fi
+  banned_report "silenced test or suppression without a link to an issue of this repository on the same line" "$hits"
 
-  # 2. Every test method name starts with a taxonomy tag (TESTING.md).
-  hits=$(cd "$repo_root" && printf '%s\n' "$files" | grep -E '^app/src/(test|androidTest)/.*\.kt$' |
+  # 2. Every test method name starts with a taxonomy tag (TESTING.md). A test
+  #    is any function under an annotation named Test, qualified or not, on
+  #    its own line or on the function's line.
+  hits=$(printf '%s\n' "$files" | { grep -E '^app/src/[^/]*[tT]est[^/]*/.*\.kt$' || true; } |
     while IFS= read -r f; do
       [ -f "$f" ] || continue
       awk -v file="$f" '
-        /^[[:space:]]*@Test([[:space:](]|$)/ { pending = 1 }
+        /^[[:space:]]*(\/\/|\/?\*)/ { next }
+        /@([[:alnum:]_]+\.)*Test([[:space:](]|$)/ { pending = 1 }
         pending && /fun[[:space:]]/ {
           name = $0
           sub(/.*fun[[:space:]]+/, "", name)
@@ -66,24 +100,23 @@ run_banned() {
         }
       ' "$f"
     done)
-  if [ -n "$hits" ]; then
-    echo "banned: test method names must start with happy_, sad_, raging_, edge_, or corner_:"
-    echo "$hits"
-    failed=1
-  fi
+  banned_report "test method names must start with happy_, sad_, raging_, edge_, or corner_" "$hits"
 
-  # 3. No lint or detekt baseline, as a file or as build configuration.
-  hits=$(cd "$repo_root" && {
-    git ls-files --cached --others --exclude-standard | grep -iE '(^|/)[^/]*baseline[^/]*\.xml$' || true
-    printf '%s\n' "$files" | grep -E '\.kts$' | while IFS= read -r f; do
+  # 3. No lint or detekt baseline and no suppress file, as a file or as build
+  #    configuration: a baseline file, baseline settings in a build script, a
+  #    lint.xml (Lint is configured in app/build.gradle.kts), or a ktlint rule
+  #    disabled in an .editorconfig.
+  hits=$({
+    git ls-files --cached --others --exclude-standard |
+      { grep -iE '(^|/)[^/]*baseline[^/]*\.xml$|(^|/)lint\.xml$' || true; }
+    printf '%s\n' "$files" | { grep -E '\.kts$' || true; } | while IFS= read -r f; do
       [ -f "$f" ] && grep -nHE 'baseline[[:space:]]*(=|\()' "$f" || true
     done
+    git ls-files --cached --others --exclude-standard -- '*.editorconfig' | while IFS= read -r f; do
+      [ -f "$f" ] && grep -nHE '^[[:space:]]*ktlint_[[:alnum:]_-]+[[:space:]]*=[[:space:]]*disabled' "$f" || true
+    done
   })
-  if [ -n "$hits" ]; then
-    echo "banned: baseline files or baseline configuration:"
-    echo "$hits"
-    failed=1
-  fi
+  banned_report "baseline or suppress files or configuration" "$hits"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "banned: clean"
@@ -94,12 +127,39 @@ run_test() {
   gradle :app:testDebugUnitTest
 }
 
+# The deprecation messages Kover 0.9.11 prints on Gradle 9.9.3, exactly
+# (Kover issues 836 and 842). The `cover` step fails on any other.
+kover_deprecations=(
+  "The Configuration.setVisible(boolean) method has been deprecated. This is scheduled to be removed in Gradle 11. Consult the upgrading guide for further information: https://docs.gradle.org/9.9.3/userguide/upgrading_version_9.html#deprecate-visible-property"
+  "The Task.getAnt() method has been deprecated. This is scheduled to be removed in Gradle 10. Consult the upgrading guide for further information: https://docs.gradle.org/9.9.3/userguide/upgrading_version_9.html#deprecated_ant_builder"
+  "(Run with --stacktrace to get the full stack trace of this deprecation warning.)"
+)
+
 run_cover() {
   echo "== cover =="
+  local log=build/gate/cover.log status=0 unexpected
+  mkdir -p build/gate
+  # Kover is applied only with -Pyawta.coverage=true (app/build.gradle.kts),
+  # and only this step relaxes the warning mode, to `all`, so that Kover's
+  # two known deprecations print instead of failing; every other deprecation
+  # still fails the step below. The output goes to a file, not a pipe: a
+  # Gradle daemon started here would hold a pipe open and hang the gate.
   # --continue: check both floors and write the reports even when one fails.
-  gradle --continue :app:koverVerifyDebug :app:koverVerifyDomain \
+  ./gradlew --console=plain --warning-mode=all -Pyawta.coverage=true --continue \
+    :app:koverVerifyDebug :app:koverVerifyDomain \
     :app:koverLogDebug :app:koverLogDomain \
-    :app:koverXmlReportDebug :app:koverHtmlReportDebug :app:koverHtmlReportDomain
+    :app:koverXmlReportDebug :app:koverHtmlReportDebug :app:koverHtmlReportDomain \
+    >"$log" 2>&1 || status=$?
+  cat "$log"
+  unexpected=$(grep -iE 'deprecat|in Gradle [0-9]' "$log" | sed 's/^[[:space:]]*//' |
+    grep -vxFf <(printf '%s\n' "${kover_deprecations[@]}") || true)
+  if [ -n "$unexpected" ]; then
+    echo "cover: deprecations other than Kover's two known ones (warnings are errors):"
+    echo "$unexpected"
+    status=1
+  fi
+  [ "$status" -eq 0 ] || forget_configuration
+  return "$status"
 }
 
 run_build() {
@@ -109,16 +169,16 @@ run_build() {
 
 run_arch() {
   echo "== arch =="
-  if ! ls "$repo_root"/docs/architecture/*.c4 >/dev/null 2>&1; then
-    echo "arch: no .c4 sources in docs/architecture -- skipping"
-    return 0
+  if ! ls docs/architecture/*.c4 >/dev/null 2>&1; then
+    echo "arch: no .c4 sources in docs/architecture; the model is a deliverable"
+    return 1
   fi
   local likec4="pnpm dlx --config.enable-global-virtual-store=false -y likec4@${LIKEC4_VERSION:-1.59.2}"
-  (cd "$repo_root" && $likec4 validate)
-  (cd "$repo_root" && $likec4 format --check)
+  $likec4 validate
+  $likec4 format --check
   # --check regenerates in place and fails if anything changed; a current
   # model leaves the tree untouched, so the dirty-tree check stays meaningful.
-  "$repo_root/scripts/arch-gen.sh" --check
+  scripts/arch-gen.sh --check
   # Custom model rules (every service has a technology, no #deprecated element
   # has inbound relationships, ...) are a Vitest + LikeC4 API recipe in the
   # docs ("Enforce and validate your model"); add a run_arch_rules step here
@@ -150,7 +210,7 @@ else
 fi
 
 # A green gate describes the working tree, so it must equal HEAD.
-dirty=$(cd "$repo_root" && git status --porcelain)
+dirty=$(git status --porcelain)
 if [ -n "$dirty" ]; then
   echo
   echo "!! gate ran on a DIRTY tree -- this result describes disk, not HEAD:"

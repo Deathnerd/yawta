@@ -32,13 +32,11 @@
 
 set -euo pipefail
 
-# Command-line tools 24.0 (build 17093898).
 cmdline_tools_version=24.0
 cmdline_tools_build=17093898
 cmdline_tools_sha256_linux=c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3
 cmdline_tools_sha256_windows=38b020bc7228564ced7ca5657410569f2528e1a64d4987d9a3eb5ca19c2fdf4a
 
-# Android CLI 1.1.17123800.
 android_cli_version=1.1.17123800
 android_cli_sha256_linux=1350e4f182015b833f5e9e80ca7cde8d14f9f6078d110d44fbef87b21556c93f
 android_cli_sha256_windows=ab6e6a17a700c377561d0e34ddfd14703ce12edc9434224033bfd544326e005b
@@ -104,7 +102,9 @@ fetch_verified() {
   dir="$(mktemp -d "$tmp_root/download.XXXXXX")"
   file="$dir/${url##*/}"
   echo "android-sdk: downloading $url" >&2
-  curl -fsSL --retry 3 -o "$file" "$url"
+  # errexit is off inside the $(...) that calls this function: fail here, or
+  # a failed download would read as a checksum mismatch.
+  curl -fsSL --retry 3 -o "$file" "$url" || die "download failed: $url"
   actual="$(sha256_of "$file")"
   [ "$actual" = "$expected" ] || die "checksum mismatch for ${url##*/}: expected $expected, got $actual; nothing was unpacked or installed"
   echo "$file"

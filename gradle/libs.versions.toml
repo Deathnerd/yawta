@@ -5,12 +5,15 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-# Kover 0.9.11 calls Configuration.setVisible (deprecated in Gradle 9.8) and
-# Task.getAnt (deprecated in Gradle 9.9), which org.gradle.warning.mode=fail
-# turns into build failures (Kover issues 836 and 842, fixed on Kover's main
-# branch but not released). The wrapper therefore pins Gradle 9.7.1, the
-# newest release without those deprecations; move both to the newest
-# versions once a Kover release carries the fixes.
+# Kover 0.9.11 (the newest) calls Configuration.setVisible (deprecated in
+# Gradle 9.8) and Task.getAnt (deprecated in Gradle 9.9); Kover issues 836
+# and 842, fixed on Kover's main branch but not released. The wrapper still
+# pins Gradle 9.9.3, because the older 9.7.1 is inside ten published Gradle
+# security advisories fixed by 9.9.2
+# (https://github.com/gradle/gradle/security/advisories). So Kover is applied
+# only for the `cover` gate step, which alone tolerates exactly those two
+# deprecation messages (app/build.gradle.kts, scripts/check.sh, spec section
+# 10). Once a Kover release carries the fixes, apply it unconditionally again.
 kover = "0.9.11"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"

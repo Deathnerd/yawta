@@ -10,16 +10,15 @@ config:
   warningsAsErrors: true
 
 comments:
-  # Every public class, function, and property carries KDoc.
+  # Every public class, function, and property carries KDoc, outside tests:
+  # these rules keep detekt's default `excludes`, which list every test source
+  # set (test, androidTest, and the multiplatform ones).
   UndocumentedPublicClass:
     active: true
-    excludes: ['**/test/**']
   UndocumentedPublicFunction:
     active: true
-    excludes: ['**/test/**']
   UndocumentedPublicProperty:
     active: true
-    excludes: ['**/test/**']
 
 naming:
   # Composable functions are named like types (Compose API guidelines).
