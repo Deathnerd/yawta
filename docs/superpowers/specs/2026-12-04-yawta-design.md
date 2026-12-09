@@ -1,15 +1,16 @@
 # yawta design spec
 
-- Status: DRAFT. Every section is proposed and nothing is locked. The planning session (`/new-goal-loop`) owns locking sections, `GOAL.md`, and the phase work orders.
-- Date: 2026-12-04.
+- Status: LOCKED on 2026-12-09 by the planning session (`/new-goal-loop`). Section 3 (decisions) is locked and is not re-litigated. Sections 4 to 12 are the build oracle. Section 13 is the approved roadmap and the process. Section 14 records how each open decision was settled. Section 17 lists the external facts and how far each was verified.
+- Date: drafted 2026-12-04, locked 2026-12-09.
+- Changing a locked section: reality wins over this document. When a phase finds the spec wrong, it fixes the affected section in the same run with a `> **STATE AS OF YYYY-MM-DD**` callout and notes it in `docs/progress.md`. Reversing a decision in section 3 needs the owner.
 - Provenance: written before `/new-goal-loop` ran, in a session that had no Android toolchain, no emulator, and no access to the agent-ops plugin. Nothing in this document has been compiled or run. Checked so far: the plan file schema and the sample plan validate against each other, and the reference page's script passes a syntax check.
 - Versions: tool and library versions are deliberately not pinned here. Pin the latest stable releases when Phase 1 starts and record them in `mise.toml` and `gradle/libs.versions.toml`.
 - Companion files: `docs/reference/plan.schema.json` (plan file format), `docs/reference/sample.plan.json` (synthetic sample plan), `docs/reference/plan-viewer.html` (behaviour and visual reference, rendered from the sample plan).
 
 ## 0. How to use this document
 
-1. Do Phase 0 in section 13 first: cut the template (values in Appendix A) and run the planning session with this document as its design input.
-2. Settle the open decisions in section 14 with the owner before locking anything. D-2 (application id) is permanent once the first release is installed.
+1. Phase 0 (template cut and planning session) is done. `GOAL.md` holds the live phase; `docs/progress.md` holds the ledger.
+2. Read only the sections the current phase names. Section 3 is locked. D-2 (application id) is permanent once the first release is installed.
 3. Where this document and `docs/reference/plan-viewer.html` disagree, this document wins. Where this document and `CLAUDE.md` or `TESTING.md` disagree, those files win and this document gets fixed.
 
 ## 1. Goal
@@ -25,6 +26,8 @@ v1.0.0 is done when all of these hold:
 5. A reminder notification arrives before each scheduled session.
 6. The gate (`mise run check`) is green with unit, integration, and end-to-end layers, and a pull request cannot merge into `main` unless the CI copy of the gate passes.
 
+Why build instead of adopt (checked 2026-12-09, owner decision: build). Three open-source Android apps were compared from their repositories and F-Droid listings: LiftLog (AGPL-3.0, offline, imports its own plan file format), GymMane (GPL-3.0, offline, weekly plans and a rest timer, no plan file import), and GymLog (MIT, offline, rest timer and history, no weekly plan model). None combines an externally defined weekly plan file, rest and hold timers that alert on a locked phone, a reminder before each session, and per-session tracked values such as speed, incline, and heart rate. LiftLog is the closest; its timers and reminders were not confirmed from its documentation.
+
 Not in v1: accounts, network access, sync, a plan editor, multiple active plans, charts and trend screens, a home screen widget, Health Connect, Wear OS, Play Store distribution, other platforms. Section 16 lists what is planned for later.
 
 ## 2. Constraints
@@ -37,10 +40,21 @@ Not in v1: accounts, network access, sync, a plan editor, multiple active plans,
 - C-6 Development machines may lack hardware virtualization. CI is the authority for end-to-end tests (see D-4).
 - C-7 Secrets never pass through an agent transcript. The signing key is created, stored, and uploaded by the owner (section 12.5).
 
-## 3. Decisions
+## 3. Decisions locked (do not re-litigate)
+
+Locked 2026-12-09. K-14 to K-22 are the open decisions of section 14 as the owner settled them.
 
 | ID | Topic | Choice | Why | Rejected |
 |---|---|---|---|---|
+| K-14 | Launcher label (D-1) | `yawta` | Same as the repository name | `Yawta` |
+| K-15 | Application id (D-2) | `com.infiniteroomlabs.yawta` | Matches the publisher; a sideloaded app does not need to own the domain. Permanent after the first installed release | An id under another domain |
+| K-16 | Repository home | `InfiniteRoomLabs/yawta` (transferred 2026-12-09) | Matches the license holder and keeps personal account names out of tracked files | Staying under a personal account |
+| K-17 | Shipping before the ruleset (D-3) | Phases 1 and 2 merge into `main` locally with `--no-ff` and push. From Phase 3 on, everything goes through pull requests | The ruleset arrives in Phase 3 | Pull requests from day one |
+| K-18 | End-to-end tests locally (D-4) | `e2e` stays inside `mise run check` on the development machine | The machine has hardware acceleration and an emulator image (checked 2026-12-09); an agent may start the emulator | A CI-only `e2e` step |
+| K-19 | SDK licenses (D-5) | The owner accepted the terms on 2026-12-09; an agent may pass the accept flag to the SDK script | Phase 1 runs without stopping. The flag stays explicit in the script | Implicit acceptance inside the script |
+| K-20 | Backup (D-6) | On: cloud backup and device-to-device transfer include all four stores | A new phone keeps the history | Off |
+| K-21 | Who ships (D-7) | An agent merges phase pull requests and pushes release tags once the gate and CI are green. The signing key stays owner-only (section 12.5) | The loop runs unattended between the attended steps listed in section 13 | Owner merges and tags every phase |
+| K-22 | Reminder default and update bot (D-8, D-9) | Reminders are off until the user accepts the one-time prompt after the first import. No dependency update bot in v1 | Least surprise; versions are bumped by hand inside a phase | Reminders on by default; Renovate |
 | K-01 | UI stack | Kotlin, Jetpack Compose, Material 3, single activity | Native, and testable both on the JVM and on a device | XML views; Compose Multiplatform (no second platform planned); cross-platform frameworks (not native) |
 | K-02 | Modules | One Gradle module `app` with layered packages; `domain` has no Android imports, enforced by a test | Smallest build that still keeps the rules unit-testable | Multi-module split (revisit if build time or boundaries demand it) |
 | K-03 | Plan content | Data, not code: a versioned JSON plan file imported at runtime; a synthetic sample is bundled | C-1, and plans change without a release | Hardcoded plan; build-time private overlay (the release APK is public) |
@@ -132,6 +146,8 @@ Permissions, and nothing else (a gate step compares the merged manifest against 
 | `VIBRATE` | Timer finished feedback |
 
 Components: one activity (`MainActivity`, launcher, also handles `ACTION_SEND` for `application/json`), and three receivers, none exported unless a test proves a system broadcast is not delivered otherwise: `ReminderReceiver` (reminder alarm), `TimerReceiver` (timer end alarm and the notification Stop action), `SystemEventReceiver` (boot completed, time set, time zone changed, my package replaced).
+
+> **STATE AS OF 2026-12-09** (planning session, section 17 fact X-12): file managers do not agree on the MIME type of a shared `.json` file. The `ACTION_SEND` filter accepts `application/json`, `text/json`, `application/octet-stream`, and `text/plain` with a `content` URI, and the import flow decides by parsing, never by the declared type. This widens F-14's share entry point; everything else in F-14 is unchanged. Confirm on the emulator's Files app in Phase 5.
 
 Notification channels: `session_reminders` (default importance), `timer_running` (low importance, silent, ongoing countdown), `timer_finished` (high importance, vibration, sound only when enabled in Settings).
 
@@ -307,11 +323,11 @@ graph TD
 
 ### 12.2 Merge enforcement
 
-- Rulesets as code: `.github/rulesets/main.json` and `.github/rulesets/tags.json`, applied by `scripts/rulesets.sh` through `gh api` (create or update by name, idempotent). Applying needs repository admin rights and is an owner-approved step.
+- Rulesets as code: `.github/rulesets/main.json` and `.github/rulesets/tags.json`, applied by `scripts/rulesets.sh` through `gh api` (create or update by name, idempotent). Applying needs repository admin rights; the owner approved an agent running the script (K-21).
 - `main` ruleset: pull request required (zero approvals, since there is one maintainer), required status check `check` with the branch up to date, merge commits as the only merge method, no force pushes, no deletion, no bypass actors.
 - Tag ruleset for `v*`: no update, no deletion, no force push. Creation stays allowed.
 - Repository settings to match: merge commits only, delete branch on merge.
-- Consequence for the phase loop: after the ruleset is applied, nothing is pushed to `main` directly. A phase branch is pushed, a pull request is opened, CI must pass, and the pull request's merge commit is the phase's `--no-ff` merge. Changelog entries are committed on the phase branch.
+- Consequence for the phase loop: after the ruleset is applied, nothing is pushed to `main` directly. A phase branch is pushed, a pull request is opened, CI must pass, and the pull request's merge commit is the phase's `--no-ff` merge. The lead merges it with `gh pr merge --merge` (K-21). Changelog entries, the `docs/progress.md` update, and the `GOAL.md` retarget are committed on the phase branch before the merge, because nothing can be pushed to `main` afterwards.
 
 ### 12.3 Release workflow (`.github/workflows/release.yml`, new)
 
@@ -337,35 +353,54 @@ Keep a Changelog stays the source of release notes. The release pull request ren
 
 An agent prepares `docs/release.md` with these commands and never runs them. Losing the key means users must uninstall and reinstall, which deletes app data.
 
-## 13. Phase roadmap
+## 13. Phase roadmap and process
 
-Proposed; the planning session may merge or split phases. Every phase from 2 on ends with a tagged release that the owner can install, so progress is visible on the phone early.
+Approved by the owner on 2026-12-09. This table is the ceiling: the loop runs these phases and stops. The draft's two largest phases were split (skeleton and end-to-end; tracking and tracked values) so each fits one autonomous run. Every phase from 3 on ends with a tagged release that the owner can install, so progress is visible on the phone early.
 
-| Phase | Slug | Delivers | Exit | Release | Architecture adds |
-|---|---|---|---|---|---|
-| 0 | `template-cut` | README steps 1, 4, 5, 7 with Appendix A values; planning session; decisions in section 14 | Gate green; `GOAL.md` exists | none | `yawta` renamed from `project` |
-| 1 | `skeleton-and-gate` | JDK pin, SDK script, Gradle wrapper and catalog, an app that shows its name, `AppContainer`, one real test per layer, every gate step wired, CI job with emulator, `<toolchain>` and `<gate-steps>` filled | `mise run check` green locally and in CI including `e2e` | none | `yawta.ui` |
-| 2 | `release-and-enforcement` | Signing config, `release.yml`, changelog script, rulesets and apply script, `docs/release.md`, MT-001 | v0.1.0 published by the pipeline and installed; a pull request with a failing test is shown to be unmergeable | v0.1.0 | `releases` |
-| 3 | `plan-view` | Plan model, parser, validator, week calendar, bundled sample, read-only Plan and Notes screens, theme and fonts | F-02 to F-06 (no interaction), F-12, F-19 | v0.2.0 | `yawta.domain`, `yawta.planStore` |
-| 4 | `plan-import` | Settings plan section, picker and share import, error and confirm flows, sample banner | F-13 plan part, F-14; the owner imports a private plan on the device | v0.3.0 | `android` |
-| 5 | `tracking` | Reducers, progress and settings stores, sets and check interaction, progress, next up, week completion, sets option, rollover, tracked values with carry-forward, Log screen | F-03, F-07, F-08, F-11, F-16, F-17, F-20, F-21 | v0.4.0 | `yawta.stateStore` |
-| 6 | `timers` | Timer state and bar, timer store, end alarm, running and finished notifications, permission flow, sound setting | F-09, F-10 | v0.5.0 | `yawta.alerts` and its two relationships with `android` |
-| 7 | `reminders` | Next reminder computation, scheduling, system event receiver, reminder settings and prompt, MT-002 to MT-004 | F-15, F-13 reminder part | v0.6.0 | none (new behaviour inside `yawta.alerts`) |
-| 8 | `hardening` | Accessibility pass, backup rules, About screen, user docs (install, update, write a plan file), all manual tests run | Section 1 success criteria all hold | v1.0.0 | none |
+### 13.1 Approved roadmap
 
-## 14. Open decisions
+| Phase | Branch | Implementer -> reviewers | Effort | Attended | Delivers | Exit | Release | Architecture adds |
+|---|---|---|---|---|---|---|---|---|
+| 0 | `phase-0/template-cut` | lead, inline | low | yes (planning session) | README steps 1, 4, 5, 7 with Appendix A values; decisions of section 14; this spec locked; `GOAL.md`, work orders, `docs/progress.md` | Gate green; `GOAL.md` exists | none | `yawta` renamed from `project` |
+| 1 | `phase-1/skeleton-and-gate` | opus -> fable | high | no | JDK pin, `.gitattributes` (R-13), SDK script without the emulator, Gradle wrapper and catalog, an app that shows its name, `AppContainer`, one real JVM unit test and one Robolectric test, gate steps `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `arch` wired, the dirty-tree banner flipped to a hard failure, CI job running the gate, `<toolchain>` filled | `mise run check` green locally and in CI | none | `yawta.ui` |
+| 2 | `phase-2/e2e-and-ci` | opus -> fable | med | no | One instrumented test, the `e2e` gate step (connected device, else a Gradle managed device), emulator and system image in the SDK script, CI emulator with KVM and an AVD cache, report and APK upload, `<gate-steps>` filled | Gate green locally and in CI including `e2e`; with no device and no virtualization the step fails, it does not skip | none | none |
+| 3 | `phase-3/release-and-enforcement` | opus -> fable | med | yes: the owner creates the signing key and sets the secrets (section 12.5) | Signing config, `release.yml`, changelog script, rulesets and apply script, `docs/release.md`, MT-001 written. First phase shipped through a pull request | v0.1.0 published by the pipeline; a pull request with a failing test is shown to be unmergeable | v0.1.0 | `releases` |
+| 4 | `phase-4/plan-view` | opus -> fable | high | no | Plan model, parser, validator, week calendar, bundled sample, read-only Plan and Notes screens, theme and fonts | F-02 to F-06 (no interaction), F-12, F-19 | v0.2.0 | `yawta.domain`, `yawta.planStore` |
+| 5 | `phase-5/plan-import` | sonnet -> opus | med | no (the owner importing a private plan is welcome but does not gate the phase) | Settings plan section, picker and share import, error and confirm flows, sample banner, MT-005 written | F-13 plan part, F-14 | v0.3.0 | `android` |
+| 6 | `phase-6/tracking` | opus -> fable | high | no | Reducers, progress and settings stores, sets and check interaction, progress, next up, week completion, sets option, rollover | F-03, F-07, F-08, F-11, F-16, F-17 | v0.4.0 | `yawta.stateStore` |
+| 7 | `phase-7/tracked-values-log` | sonnet -> opus | med | no | Tracked fields with carry-forward on top of the Phase 6 stores, the Log screen | F-20, F-21 | v0.5.0 | none |
+| 8 | `phase-8/timers` | opus -> fable | high | no | Timer state and bar, timer store, end alarm, running and finished notifications, permission flow, sound setting, MT-003 written | F-09, F-10 | v0.6.0 | `yawta.alerts` and its two relationships with `android` |
+| 9 | `phase-9/reminders` | opus -> fable | med | no | Next reminder computation, scheduling, system event receiver, reminder settings and prompt, MT-002 and MT-004 written | F-15, F-13 reminder part | v0.7.0 | none (new behaviour inside `yawta.alerts`) |
+| 10 | `phase-10/hardening` | sonnet -> opus | med | yes: the manual tests need the owner's phone | Accessibility pass, backup rules, About screen, user docs (install, update, write a plan file), all manual tests run | Section 1 success criteria all hold | v1.0.0 | none |
+| 11 | `phase-11/history-scrub` | opus -> fable | low | yes | `public-readiness` audit over the tree, the full history, and the commit messages. Because release tags cannot move (R-12), this phase rewrites nothing unless the audit finds a leak; then the owner decides how to proceed | Audit report clean, or the owner's decision recorded | none | none |
 
-| ID | Question | Default if nobody objects |
-|---|---|---|
-| D-1 | Launcher label | `yawta` |
-| D-2 | Application id (permanent after the first installed release) | `com.infiniteroomlabs.yawta` |
-| D-3 | May planning commits go straight to `main` before the ruleset exists | Yes; the ruleset is applied in Phase 2 |
-| D-4 | Can the development machine run an emulator or reach a phone over adb | `e2e` stays inside `mise run check`. If neither is possible, decide explicitly between fixing that and moving `e2e` to a CI-only gate; do not let it skip silently |
-| D-5 | Who accepts the Android SDK licenses | The owner, by passing the accept flag to the SDK script once |
-| D-6 | Android backup of app data | On |
-| D-7 | Who merges pull requests and pushes release tags | The owner; an agent only with the owner's go-ahead per release |
-| D-8 | Reminder default | Off until the user says yes to the one-time prompt after the first import |
-| D-9 | Dependency update bot | None in v1; revisit with a seven-day minimum release age |
+### 13.2 Process
+
+- The loop. One `GOAL.md` block is one phase, one branch, one gate, one `--no-ff` merge: verify the premise, implement, three read-only review lanes in parallel (code review, simplification, security), then the QA lane (the only one that runs `mise run check`), triage, one fix commit, re-gate, merge, ship, retarget `GOAL.md`. Work orders are in `docs/phases/_templates/`; reports go to `docs/phases/<n>/reports/`.
+- Models. `model:` is passed on every dispatch. Reviewers run one tier above the implementer. Opus implements the phases that set patterns or carry state machines and time logic (1, 2, 3, 4, 6, 8, 9); sonnet implements the phases that follow a pattern an earlier phase set (5, 7, 10).
+- Shipping. Phases 1 and 2 merge locally and push `main` (K-17). From Phase 3 on a phase ships as a pull request merged by the lead once CI is green, followed by the release tag pushed by the lead (K-21).
+- Attended steps park. Phase 3 parks once for the signing key; Phase 10 parks for the manual tests on the phone; Phase 11 is attended throughout. The lead writes the exact action under `## Blocked on user` in `GOAL.md`, commits, says so once, and stops.
+- Roadmap cap. Work the review lanes discover goes under "Proposed (needs user approval)" in `GOAL.md` and runs only after the owner promotes it. When the approved roadmap is exhausted the loop parks.
+- History. The personal account name that the repository first lived under was in two early commits and one merge message. With the owner's approval the history was rewritten once on 2026-12-09, during Phase 0, before any tag or ruleset existed; Phase 11 only audits. The rewrite covers the branches of this repository. It cannot remove the host's own records of the first pull request or the link between a commit and its author's account; both are accepted.
+
+## 14. Decisions settled on 2026-12-09
+
+None are open. Each row is locked in section 3 under the ID in the last column.
+
+| ID | Question | Settled as | Locked as |
+|---|---|---|---|
+| D-1 | Launcher label | `yawta` | K-14 |
+| D-2 | Application id (permanent after the first installed release) | `com.infiniteroomlabs.yawta` | K-15 |
+| D-3 | May commits go straight to `main` before the ruleset exists | Yes, through Phase 2; the ruleset is applied in Phase 3 | K-17 |
+| D-4 | Can the development machine run an emulator or reach a phone over adb | Yes: hardware acceleration and an emulator image are present, and an agent may use the emulator. `e2e` stays inside `mise run check` | K-18 |
+| D-5 | Who accepts the Android SDK licenses | The owner accepted; an agent may pass the accept flag | K-19 |
+| D-6 | Android backup of app data | On | K-20 |
+| D-7 | Who merges pull requests and pushes release tags | An agent, once the gate and CI are green | K-21 |
+| D-8 | Reminder default | Off until the user says yes to the one-time prompt after the first import | K-22 |
+| D-9 | Dependency update bot | None in v1; revisit with a seven-day minimum release age | K-22 |
+| D-10 | Where the repository lives | `InfiniteRoomLabs/yawta` | K-16 |
+| D-11 | Build or adopt an existing app | Build (section 1) | section 1 |
+| D-12 | Split the two largest draft phases | Yes (section 13.1) | section 13 |
 
 ## 15. Risks and gotchas
 
@@ -379,7 +414,11 @@ Proposed; the planning session may merge or split phases. Every phase from 2 on 
 - R-8 Screenshots and recordings in pull requests and docs use the sample plan only (C-1).
 - R-9 The reference page keeps one static copy of each block, prunes progress to the current week, and predates tracked values (F-20, F-21); the app renders per-day lists, keeps history, and implements both.
 - R-10 Minor and patch numbers are capped at 999 by the version code formula.
-- R-11 Phases 1 and 2 build pipeline before product. That is deliberate: every later phase ships through the same path.
+- R-11 Phases 1 to 3 build pipeline before product. That is deliberate: every later phase ships through the same path.
+- R-12 Release tags and a history rewrite exclude each other: the tag ruleset forbids moving a tag, and the release guard needs the tagged commit on `main`. Any history rewrite therefore happens before v0.1.0, and after that a leak is prevented, not scrubbed: `mise run redact` before every commit, the security lane on every phase.
+- R-13 The development machine is Windows with `core.autocrlf=true` and the repository has no `.gitattributes`. `gradlew` and every script under `scripts/` must stay LF or they break on Linux CI and in Git Bash. Phase 1 adds `.gitattributes` (`* text=auto eol=lf`, `*.bat text eol=crlf`, binary rules for fonts and images) before adding the wrapper.
+- R-14 On Windows, `scripts/*.sh` cannot be started directly (the `usage` shebang is not on the Git Bash path and `mise exec -- <script>` fails). Every script gets a mise task and is run as `mise run <task>`.
+- R-15 The Gradle managed device flag the Android docs suggest for CI (`swiftshader_indirect`) is deprecated in current emulators, and the Android Emulator hypervisor driver for Windows is retired at the end of 2026; use the Windows Hypervisor Platform locally. See section 17, X-7.
 
 ## 16. Later
 
@@ -389,16 +428,38 @@ Proposed; the planning session may merge or split phases. Every phase from 2 on 
 4. External signals in the reminder, such as how busy the venue is right now. This is the first feature that needs network access and revisits C-2.
 5. In-app plan editor and more than one stored plan.
 
+## 17. External facts and how far each was verified
+
+Checked on 2026-12-09 against the primary sources named. CONFIRMED means the source says it. INFERRED means the source implies it or the evidence is secondary. TODO means nothing was found; the phase in the last column must settle it in its "verify the premise" stage before building on it.
+
+| ID | Fact | Status | Source | Re-check in |
+|---|---|---|---|---|
+| X-1 | `USE_EXACT_ALARM` (API 33 and later) is granted at install and cannot be revoked; only Google Play policy restricts it | CONFIRMED | developer.android.com, "Schedule alarms" and the Android 14 exact-alarm change page | Phase 8 |
+| X-2 | Declaring `SCHEDULE_EXACT_ALARM` with `maxSdkVersion="32"` next to `USE_EXACT_ALARM` | INFERRED: each permission is documented, the pairing is not shown | same | Phase 8 |
+| X-3 | `SCHEDULE_EXACT_ALARM` is pre-granted on API 31 and 32; "denied by default" starts with Android 14 for apps targeting 33 or later | INFERRED from "no longer being pre-granted" | Android 14 behaviour changes | Phase 8 |
+| X-4 | `canScheduleExactAlarms()` returns true for an app that holds only `USE_EXACT_ALARM` | TODO: the method's documentation names only `SCHEDULE_EXACT_ALARM` | `AlarmManager` reference | Phase 8, with a test |
+| X-5 | A manifest receiver with `exported="false"` still receives system broadcasts; `BOOT_COMPLETED`, `TIME_SET`, and `TIMEZONE_CHANGED` are exempt from the implicit broadcast limits | CONFIRMED | receiver element reference; implicit broadcast exceptions page | Phase 9 |
+| X-6 | `MY_PACKAGE_REPLACED` reaches a manifest receiver because it is sent only to the updated package | INFERRED | implicit broadcast exceptions page | Phase 9, with a test |
+| X-7 | Gradle managed devices are documented for API 27 and later; GitHub-hosted Linux runners offer KVM after a udev rule step | CONFIRMED for the documentation; the plan and repository scope of the runner feature is INFERRED | Gradle managed devices page; GitHub changelog 2024-04-02 | Phase 2 |
+| X-8 | A countdown notification (`setUsesChronometer` with `setChronometerCountDown`) exists from API 24 | CONFIRMED. That an ongoing one needs no foreground service is INFERRED | `NotificationCompat.Builder` reference | Phase 8 |
+| X-9 | Auto Backup and device transfer include files under `getFilesDir()`; `dataExtractionRules` controls cloud and device transfer separately from API 31 | CONFIRMED. DataStore keeping its files there is INFERRED | Auto Backup guide | Phase 10 |
+| X-10 | Rulesets (required checks, required pull request, merge method, tag rules) and environment secrets work for a public repository | CONFIRMED for the rule content and for environment secrets on public repositories; availability on the organization's plan is INFERRED (the rulesets API answers for this repository) | GitHub Docs, available rules for rulesets; deployments and environments | Phase 3 |
+| X-11 | Bricolage Grotesque and Atkinson Hyperlegible (also the Next family) are under the SIL Open Font License 1.1, which allows bundling with the license file | CONFIRMED for the license files of Bricolage Grotesque and Atkinson Hyperlegible Next; the original Atkinson Hyperlegible license file was not read | the fonts' repositories | Phase 4 |
+| X-12 | Apps share a `.json` file under different MIME types (`application/json`, `application/octet-stream`, `text/plain`, `text/json`) | INFERRED from developer reports; no primary source | Android "receive shared content" guide lists `text/json` only | Phase 5, on the emulator |
+| X-13 | Latest stable platform is Android 17, API level 37; a Robolectric release supporting SDK 37 exists (minimum SDK 24) | INFERRED: read through a summarizing fetch | Android Developers blog; Robolectric release notes | Phase 1 pins every version from the release pages |
+
+The prior-art comparison in section 1 was made the same day from repository pages and F-Droid listings and is INFERRED in the same sense: nothing was installed.
+
 ## Appendix A. Template cut values (Phase 0)
 
 | Placeholder | Value |
 |---|---|
 | `<project>` | `yawta` |
 | `<one-line-description>` | Native Android companion for a weekly workout plan: today's session, set tracking, timers, and session reminders. |
-| `<repo>` | `yawta`. The clone URL in `README.md` also needs the real owner, since this repo is not under the organization named in the template text. |
+| `<repo>` | `yawta`. The repository was moved to the organization named in the template text on 2026-12-09 (K-16), so the clone URL needs no other change. |
 | `<slug>` | `yawta` in `docs/architecture/likec4.config.json`. Rename the LikeC4 element id `project` to `yawta` in `model.c4` and `views.c4`; the generated file `project.mmd` is then replaced by a file named after the new view id, so delete the old one in the same commit. |
 | `<toolchain>` | Fill in Phase 1, once true: Kotlin and Jetpack Compose on a mise-pinned JDK; Gradle through the committed wrapper, invoked only from mise tasks and `scripts/check.sh`; Android SDK through `mise run sdk`. |
-| `<gate-steps>` | Fill in Phase 1, once true: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`. |
+| `<gate-steps>` | Fill in Phase 2, once true: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`. |
 | `<testdir>` in `TESTING.md` | `app/src/test` (not covered by the README's grep). |
 
 - Model at the cut: actor `user` and system `yawta` with its description only. Remove the seeded `api` and `store` placeholders; components are added by the phase that builds them.

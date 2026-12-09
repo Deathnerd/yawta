@@ -1,4 +1,4 @@
-# TESTING.md -- how <project> tests
+# TESTING.md -- how yawta tests
 
 Referenced from `CLAUDE.md` and `README.md`. This is the single source of truth for **how we test**; the concrete steps are the ones `scripts/check.sh` runs (`<gate-steps>`).
 
@@ -35,4 +35,4 @@ Set a floor and enforce it in the gate (`scripts/check.sh`), not in promises. Ex
 
 ## Manual tests
 
-Live checks the suite must never run are manual tests in `<testdir>/manual/` (the directory the automated tests use), one `MT-<nnn>-<slug>.md` beside its `.results` log, in the agent-ops `manual-test` format: one tool call per step, a `jq -e` or exact-shape expected result, a declared read budget, placeholders resolved from the gitignored `mise.local.toml`. They run at release (release-prep Step 4a) and a FAIL refuses the tag. Each names what blocks its automation; the count of active files is tracked debt. Active: none yet.
+Live checks the suite must never run are manual tests in `app/src/test/manual/` (the directory the automated tests use), one `MT-<nnn>-<slug>.md` beside its `.results` log, in the agent-ops `manual-test` format: one tool call per step, a `jq -e` or exact-shape expected result, a declared read budget, placeholders resolved from the gitignored `mise.local.toml`. They run at release (release-prep Step 4a) and a FAIL refuses the tag. Each names what blocks its automation; the count of active files is tracked debt. Active: none yet.

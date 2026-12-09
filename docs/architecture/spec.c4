@@ -1,4 +1,4 @@
-// Element and relationship kinds for <project>.
+// Element and relationship kinds for yawta.
 // Every kind used in model.c4 must be declared here. Keep this file small and
 // stable: a change here forces a full re-parse of the workspace.
 specification {
