@@ -206,6 +206,8 @@ Packages inside `app`:
 
 `domain` must not import `android.*` or `androidx.*`; a unit test scans the compiled classes or sources and fails on a violation. View models expose immutable state as `StateFlow` and take events as function calls. Time enters only through injected providers.
 
+> **STATE AS OF 2026-12-09** (Phase 1 implementation): the rule reads the constant pool of every compiled class under `domain`, so a fully qualified reference without an import fails it too. The Compose compiler plugin runs on the whole `app` module and stamps every class, `domain` included, with the class-file-only annotation `androidx.compose.runtime.internal.StabilityInferred`; the source never names it and nothing loads it at run time, so the rule ignores exactly that name and nothing else.
+
 ```mermaid
 graph LR
   user([User]) --> ui[yawta.ui]
