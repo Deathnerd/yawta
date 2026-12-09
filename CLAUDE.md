@@ -6,7 +6,7 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 
 ## How this repo runs
 
-- This repo runs on the `/goal` treadmill (agent-ops `agency` plugin, enabled by `.claude/settings.json`). The planning session ran on 2026-12-09. Every phase is `/goal complete everything in @GOAL.md` in a fresh context: it ships one phase and retargets the file.
+- This repo runs on the `/goal` treadmill (agent-ops `agency` plugin, enabled by `.claude/settings.json`). The planning session ran on 2026-12-09; Phase 1 (the app skeleton and the seven-step gate) shipped the same day. Every phase is `/goal complete everything in @GOAL.md` in a fresh context: it ships one phase and retargets the file.
 - `<gate-steps>` (in `TESTING.md`) is filled by Phase 2, once it is true. It is the only template placeholder left.
 
 ## Read-first
@@ -26,10 +26,10 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 ## Working conventions
 
 - **Phases, not tasks.** One GOAL block = one phase = one branch `phase-<n>/<slug>` = one gate = one `--no-ff` merge. Parallel batches (if any) run as worktrees under `.worktrees/` (gitignored); everything else is in-place branches.
-- **Four-lane review gate before every merge:** code review, simplification, security (parallel, read-only), then QA (the only lane that runs `mise run check`). Work orders in `docs/phases/_templates/`; reports to `docs/phases/<n>/reports/<lane>.md` and via `SendMessage` to `team-lead`. Triage, ONE fix commit, re-gate, merge.
+- **Four-lane review gate before every merge:** code review, simplification, security (parallel, read-only), then QA (the only lane that runs `mise run check`). Work orders in `docs/phases/_templates/`; reports to `docs/phases/<n>/reports/<lane>.md` and as the agent's final text. Commit the three read-only reports before QA starts (the gate fails on a dirty tree), and have QA run every disputed claim and cheap proposed fix. Triage, ONE fix commit, re-gate, merge.
 - **Model rules (non-negotiable):** pass `model:` explicitly on every dispatch; reviewers one tier above the implementer (sonnet -> opus, opus -> fable); haiku only for read-only sweeps that cannot hit a permission prompt. Check an agent's `tools:` before writing its prompt; `general-purpose` has everything.
 - **Clean up agents** with `TaskStop` once they are no longer needed: review lanes after triage, implementers after their merge, QA after its verdict is acted on.
-- **Shipping:** Phases 1 and 2 merge into `main` locally with `--no-ff` and push. From Phase 3 on `main` only takes pull requests: the lead pushes the phase branch, opens the pull request, waits for the `check` run, merges with `gh pr merge --merge`, and pushes the release tag (spec K-17, K-21). The changelog, `docs/progress.md`, and the `GOAL.md` retarget are committed on the phase branch before the merge.
+- **Shipping:** Phases 1 and 2 merge into `main` locally with `--no-ff` and push. CI does not run on a plain branch push (only on pull requests and on `main`), so every phase branch gets one draft pull request early. From Phase 3 on `main` only takes pull requests: the lead pushes the phase branch, opens the pull request, waits for the `check` run, merges with `gh pr merge --merge`, and pushes the release tag (spec K-17, K-21). The changelog, `docs/progress.md`, and the `GOAL.md` retarget are committed on the phase branch before the merge.
 - **Attended steps park, they do not poll:** the signing key (owner only, spec 12.5), the manual tests on the phone, and the final audit. Write the exact action under `## Blocked on user` in `GOAL.md`, commit, say so once, stop.
 - **Inferred vs confirmed:** facts about the platform are CONFIRMED / INFERRED / TODO (spec section 17). When reality disagrees with the spec, reality wins -- add a `> **STATE AS OF YYYY-MM-DD**` callout in the affected spec section in the same commit.
 - **Private data never enters this repo:** the owner's real plan, schedule, places, and health numbers are imported on the device only. Agents never need them and must not ask. Fixtures, screenshots, and test names use the sample plan.
