@@ -88,7 +88,7 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - On Windows, scripts under `scripts/` cannot be started directly: the `usage` shebang is not on the Git Bash path, and `mise exec -- scripts/x.sh` fails with "not a valid Win32 application". Run them as `mise run <task>`; a script without a mise task is a missing task.
 - `mise run redact` exits 0 and prints "term list not configured" when `REDACTION_TERMS_RESOLVER` is unset. That is not a pass. Operators set it in a gitignored `mise.local.toml` `[env]` block, pointing at the agent-ops `scripts/resolve-redaction-terms.py`.
 - The arch staleness check compares the working tree with the index, not with HEAD. After `mise run arch:gen`, `git add` the regenerated files before running the gate.
-- The development machine checks out CRLF (`core.autocrlf=true`) and there is no `.gitattributes` until Phase 1 adds one. Until then, do not add shell scripts or a Gradle wrapper.
+- The development machine checks out CRLF (`core.autocrlf=true`) and there is no `.gitattributes` until Phase 1 adds one. Until then, do not add shell scripts or a Gradle wrapper, and expect the gate's arch step to leave `docs/architecture/README.md` modified on Windows (mixed line endings, no content change: `git diff --ignore-cr-at-eol` is empty). Restore it with `git checkout -- docs/architecture/README.md`; it is not a stale diagram.
 - The `likec4` MCP server can time out on start. The fallback is reading `docs/architecture/*.c4` directly and `mise run arch:validate`.
 
 ## If you break something

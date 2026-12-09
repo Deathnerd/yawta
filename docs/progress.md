@@ -15,7 +15,7 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 
 | Phase | Status | Branch / merge | Notes |
 |---|---|---|---|
-| 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
+| 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `7b8d59f` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
 | 1 skeleton-and-gate | not started | `phase-1/skeleton-and-gate` | Toolchain, Gradle skeleton, seven gate steps, CI |
 | 2 e2e-and-ci | not started | `phase-2/e2e-and-ci` | Instrumented test, `e2e` step, emulator in CI |
 | 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | Attended once (signing key). Rulesets, release workflow, v0.1.0 |

@@ -19,5 +19,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Design spec locked by the planning session: open decisions settled (application id `com.infiniteroomlabs.yawta`, launcher label `yawta`, backup on, reminders off until asked, no update bot, agent-run merges and releases), the two largest draft phases split, a ledger of external facts with their verification status added (section 17), and the share-intent filter widened to the MIME types file managers actually send
 - Repository moved to `InfiniteRoomLabs/yawta`; the README clone URL and the plan schema `$id` follow
-- `CLAUDE.md` now describes the running treadmill (shipping rules, attended steps, private-data rule, new gotchas) instead of the template's first-run steps
+- `CLAUDE.md` now describes the running treadmill (shipping rules, attended steps, private-data rule, new gotchas including the Windows line-ending trap in the arch step) instead of the template's first-run steps
 - Cut the repository from `InfiniteRoomLabs/template-repo`: project name, description, and clone URL filled in; the LikeC4 model reduced to the `user` actor and the `yawta` system; the template's own changelog history and its "Using this template" README section removed. The toolchain and gate-step placeholders stay until Phase 1 makes them true
