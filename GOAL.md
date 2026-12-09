@@ -66,6 +66,7 @@ When no approved phase remains, replace the `## Goal` block with a park block: s
 - **(Phase 0) A redaction check that prints "not configured" has checked nothing.** It exits 0 without a resolver. Read its last line, not its exit code; "clean" is the only pass.
 - **(Phase 0) On Windows, run scripts through `mise run <task>`.** Starting `scripts/*.sh` directly fails on the `usage` shebang, and `mise exec -- <script>` fails with a Win32 error. A script without a mise task is a missing task.
 - **(Phase 0) The arch step compares the working tree with the index.** After `mise run arch:gen`, stage the regenerated files before running the gate, or the staleness check fails on files that are in fact current.
+- **(Phase 0) Until `.gitattributes` exists, a gate run on Windows dirties the tree.** The arch step rewrites `docs/architecture/README.md` with mixed line endings. Check `git diff --ignore-cr-at-eol` before believing a dirty-tree report, and make `.gitattributes` the first commit of Phase 1.
 - **(Phase 0) A subagent's web research comes back through a summarizing fetch.** Treat its quotes as INFERRED until the page is read directly; spec section 17 records which facts still need that.
 
 ## Reference
@@ -85,7 +86,7 @@ The phases the user signed off on 2026-12-09 (spec section 13.1 has the full del
 
 | Phase | Branch | Implementer -> Reviewers | Effort | Notes |
 |---|---|---|---|---|
-| ~~**0 template-cut**~~ | `phase-0/template-cut` | lead inline | low | SHIPPED 2026-12-09. Template cut, decisions settled, spec locked, repository moved to the organization. |
+| ~~**0 template-cut**~~ | `phase-0/template-cut` | lead inline | low | SHIPPED 2026-12-09, merge `7b8d59f`. Template cut, decisions settled, spec locked, repository moved to the organization. |
 | **1 skeleton-and-gate** | `phase-1/skeleton-and-gate` | opus -> fable | high | Toolchain, Gradle skeleton, seven gate steps, CI. No release. |
 | **2 e2e-and-ci** | `phase-2/e2e-and-ci` | opus -> fable | med | Instrumented test, `e2e` step, emulator in CI. No release. |
 | **3 release-and-enforcement** | `phase-3/release-and-enforcement` | opus -> fable | med | **Attended once:** parks for the owner to create the signing key and set the secrets (spec 12.5). Rulesets applied; first pull-request ship; v0.1.0. |
