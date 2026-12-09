@@ -23,9 +23,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Kover coverage floors (the whole app without composables and generated code at 85 percent of lines; `domain` at 95 percent of lines and 90 percent of branches) and a check of every variant's merged manifest against the permission table of spec section 7
 - ktlint 1.8.0 and detekt 1.23.8 as Gradle tasks (`ktlintCheck`, `ktlintFormat`, `detekt`), configured by `.editorconfig` and `config/detekt/detekt.yml`
 - `yawta.ui` in the architecture model, used by `user`
+- The gate in `scripts/check.sh`, in order: `fmt` (ktlint), `lint` (detekt, then Android Lint for debug and release), `banned` (silenced tests and suppressions without an issue link on the same line, test names without a taxonomy tag, lint or detekt baselines), `test`, `cover`, `build` (debug and minified release APKs, then the merged-manifest permission check), and `arch`; each also runs alone as `mise run check -- <step>`
+- `mise run gradle -- <tasks>`: the committed wrapper with the pinned toolchain, for any Gradle task outside the gate (such as `ktlintFormat`)
 
 ### Changed
 
+- `mise run check` fails on a dirty tree instead of printing a banner and passing
+- `CLAUDE.md` and `README.md` describe the toolchain (their `<toolchain>` placeholders are gone) and the first-run `mise run sdk -- --accept-licenses`; `CLAUDE.md` gains the gotchas Phase 1 hit
 - Design spec sections 7 and 10 record what Phase 1 found: Gradle 9.7.1 instead of 9.9.3 because Kover 0.9.11 uses APIs newer Gradle deprecates, detekt as its CLI because its Gradle plugin does too, Android Lint's "newer version available" checks informational, the pinned Android CLI in place of the deprecated `sdkmanager`, and the androidx.core receiver permission removed from the merged manifest
 - Design spec locked by the planning session: open decisions settled (application id `com.infiniteroomlabs.yawta`, launcher label `yawta`, backup on, reminders off until asked, no update bot, agent-run merges and releases), the two largest draft phases split, a ledger of external facts with their verification status added (section 17), and the share-intent filter widened to the MIME types file managers actually send
 - Repository moved to `InfiniteRoomLabs/yawta`; the README clone URL and the plan schema `$id` follow
