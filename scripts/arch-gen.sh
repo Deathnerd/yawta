@@ -18,6 +18,14 @@ likec4="pnpm dlx --config.enable-global-virtual-store=false -y likec4@${LIKEC4_V
 
 $likec4 gen mmd -o "$out"
 
+# LikeC4 writes the platform's line endings (CRLF on Windows). The repository
+# is LF everywhere (.gitattributes), so normalise before splicing; otherwise a
+# Windows run leaves the README with mixed endings and the tree dirty.
+for f in "$out"/*.mmd; do
+  tr -d '\r' <"$f" >"$f.tmp"
+  mv "$f.tmp" "$f"
+done
+
 # Replace the block between the markers with the current landscape view so the
 # README renders on GitHub without a build step and cannot drift from the model.
 if [ -f "$readme" ] && [ -f "$out/index.mmd" ] && grep -q '<!-- arch:index:start -->' "$readme"; then
