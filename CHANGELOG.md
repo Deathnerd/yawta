@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `GOAL.md` (the phase treadmill, Phase 1 live, approved 12-phase roadmap), the five review-gate work orders in `docs/phases/_templates/`, and the phase ledger in `docs/progress.md`
 - `mise run redact` task for the public-repo hygiene check, so it runs the same way on Windows and Linux
-- `.gitattributes`: every text file is LF in the index and the working tree on every OS (CRLF only for `.bat` and `.cmd`), and images, fonts, archives, and jars are binary; the index was renormalized, so a gate run on Windows no longer dirties `docs/architecture/README.md` (spec R-13)
+- `.gitattributes`: every text file is LF in the index and the working tree on every OS (CRLF only for `.bat` and `.cmd`), and images, fonts, archives, and jars are binary; the index was renormalized and `scripts/arch-gen.sh` strips the carriage returns LikeC4 writes on Windows, so a gate run on Windows no longer dirties `docs/architecture/` (spec R-13)
 
 ### Changed
 
