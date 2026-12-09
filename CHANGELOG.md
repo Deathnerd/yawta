@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - `mise run check` fails on a dirty tree instead of printing a banner and passing
+- CI job `check`: installs the pinned Android SDK (`mise run sdk -- --accept-licenses`, cached), sets up Gradle with caching and wrapper validation, cancels superseded pull request runs, times out after 45 minutes, and uploads the test, coverage, lint, and detekt reports and the debug APK even when the gate fails; every action stays pinned to a full commit SHA
 - `CLAUDE.md` and `README.md` describe the toolchain (their `<toolchain>` placeholders are gone) and the first-run `mise run sdk -- --accept-licenses`; `CLAUDE.md` gains the gotchas Phase 1 hit
 - Design spec sections 7 and 10 record what Phase 1 found: Gradle 9.7.1 instead of 9.9.3 because Kover 0.9.11 uses APIs newer Gradle deprecates, detekt as its CLI because its Gradle plugin does too, Android Lint's "newer version available" checks informational, the pinned Android CLI in place of the deprecated `sdkmanager`, and the androidx.core receiver permission removed from the merged manifest
 - Design spec locked by the planning session: open decisions settled (application id `com.infiniteroomlabs.yawta`, launcher label `yawta`, backup on, reminders off until asked, no update bot, agent-run merges and releases), the two largest draft phases split, a ledger of external facts with their verification status added (section 17), and the share-intent filter widened to the MIME types file managers actually send
