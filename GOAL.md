@@ -93,7 +93,7 @@ The phases the user signed off on 2026-12-09 (spec section 13.1 has the full del
 | Phase | Branch | Implementer -> Reviewers | Effort | Notes |
 |---|---|---|---|---|
 | ~~**0 template-cut**~~ | `phase-0/template-cut` | lead inline | low | SHIPPED 2026-12-09, merge `24d0baa`. Template cut, decisions settled, spec locked, repository moved to the organization. |
-| ~~**1 skeleton-and-gate**~~ | `phase-1/skeleton-and-gate` | opus -> fable | high | SHIPPED 2026-12-09, pull request #2. Toolchain, Gradle skeleton, seven gate steps, CI. Lesson: run a lane's proposed fix before applying it; check security advisories for any pin below the newest release. |
+| ~~**1 skeleton-and-gate**~~ | `phase-1/skeleton-and-gate` | opus -> fable | high | SHIPPED 2026-12-09, pull request #2, merge `da444c3`. Toolchain, Gradle skeleton, seven gate steps, CI. Lesson: run a lane's proposed fix before applying it; check security advisories for any pin below the newest release. |
 | **2 e2e-and-ci** | `phase-2/e2e-and-ci` | opus -> fable | med | Instrumented test, `e2e` step, emulator in CI. No release. Carries three small items from the Phase 1 gate (`docs/progress.md`, "Carried into later phases"). |
 | **3 release-and-enforcement** | `phase-3/release-and-enforcement` | opus -> fable | med | The signing key and its secrets exist since 2026-12-10 (spec 12.5 callout), so this phase parks only if `gh secret list --env release` no longer shows the four names. Rulesets applied; first pull-request ship; v0.1.0. Carries items from the Phase 1 gate and from the key setup (same table). |
 | **4 plan-view** | `phase-4/plan-view` | opus -> fable | high | Plan model, validator, read-only Plan and Notes screens, theme. v0.2.0. |

@@ -345,6 +345,14 @@ graph TD
 - Every action is pinned to a full commit SHA with a version comment, like the existing steps.
 - No secrets are available to this job. Never use `pull_request_target`.
 
+> **STATE AS OF 2026-12-10** (Phase 2 premise check, read from the primary sources). CI does not use an emulator runner action; the `e2e` step starts a Gradle managed device itself, in CI exactly as on a machine with no connected device. Reasons and facts:
+>
+> - The emulator runner action (`ReactiveCircus/android-emulator-runner`, latest v2.38.0) downloads its own command-line tools, pipes `yes` into `sdkmanager --licenses`, and installs packages into `ANDROID_HOME` with that unpinned tool. That contradicts section 10 (a pinned Android CLI, checked by SHA-256) and D-5 (license acceptance is an explicit flag). With a managed device the job is: checkout, mise, Gradle setup, the KVM rule, `mise run sdk -- --accept-licenses`, `mise run check`. The gate in CI stays the same command as the local gate.
+> - SDK repository index, stable channel: emulator 37.3.10; API 37 system images `system-images;android-37.0;default;x86_64` (revision 6, about 900 MB), `google_atd` (revision 7), and `google_apis` (revision 8, about 2.1 GB). There is no `aosp_atd` image for API 37. The gate uses the `default` image: it is the smallest and carries no Google services, which this app never uses. The index publishes SHA-1 checksums for these archives, not SHA-256.
+> - Gradle managed devices: documented for API 27 and later; a device is declared under `android.testOptions.managedDevices.localDevices` and run with `<device><Variant>AndroidTest`. The documentation still suggests `-Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect` for machines without hardware rendering, while R-15 records that mode as deprecated in current emulators. Phase 2 settles it by observation: use the flag only if the run fails without it, and record which.
+> - KVM: the GitHub changelog entry of 2024-04-02 says hardware acceleration for Android testing is available on GitHub-hosted Linux runners, after the udev rule that gives the runner user access to `/dev/kvm`. That this holds for this repository's runners is shown by the Phase 2 pull request's `check` run (section 17, X-7).
+> - The development machine: the Windows Hypervisor Platform is installed and usable (emulator acceleration check, 2026-12-10).
+
 ### 12.2 Merge enforcement
 
 - Rulesets as code: `.github/rulesets/main.json` and `.github/rulesets/tags.json`, applied by `scripts/rulesets.sh` through `gh api` (create or update by name, idempotent). Applying needs repository admin rights; the owner approved an agent running the script (K-21).

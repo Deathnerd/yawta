@@ -61,6 +61,7 @@ Findings of the Phase 1 review gate that were triaged as "not in this phase". Ea
 - 2026-12-09 (Phase 1): the command-line tools' `sdkmanager` is a wrapper that fetches an unpinned Android CLI; the SDK script installs a pinned CLI by SHA-256 instead (spec section 10).
 - 2026-12-09 (Phase 1): androidx libraries add to the merged manifest. androidx.core's signature permission is kept and allowed; androidx.profileinstaller's exported receiver is removed by a build task (spec section 7).
 - 2026-12-09 (Phase 1): Android Lint's "newer version available" checks are active whether or not the build names them; naming them as informational is what keeps an upstream release from failing the gate (spec section 10).
+- 2026-12-10 (Phase 2 premise): the emulator runner action installs its own unpinned SDK tools and accepts licenses implicitly, so CI runs a Gradle managed device from the gate instead; the system image is `system-images;android-37.0;default;x86_64` (spec section 12.1 callout).
 
 ## Next action
 
