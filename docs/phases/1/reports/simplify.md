@@ -1,6 +1,6 @@
 # Phase 1 (skeleton-and-gate) -- simplification lane report
 
-Branch `phase-1/skeleton-and-gate` at `3097f33`, diff `main...phase-1/skeleton-and-gate` (38 files). Propose only: no tracked file was changed, nothing was committed, and no Gradle, mise, test, or build command was run. Evidence is from reading the files, `git`, and one read-only look at `default-detekt-config.yml` inside the cached `detekt-core-1.23.8.jar`. Claims I could not check without running the build are marked "not verified".
+Branch `phase-1/skeleton-and-gate` at `8f21540`, diff `main...phase-1/skeleton-and-gate` (38 files). Propose only: no tracked file was changed, nothing was committed, and no Gradle, mise, test, or build command was run. Evidence is from reading the files, `git`, and one read-only look at `default-detekt-config.yml` inside the cached `detekt-core-1.23.8.jar`. Claims I could not check without running the build are marked "not verified".
 
 ## Verdict
 

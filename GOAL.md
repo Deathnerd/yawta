@@ -41,7 +41,7 @@ Leave `GOAL.md` pointed at the **next** phase so the following `/goal` run is pa
 - Append anything you learned to **Lessons** (process traps only -- feature notes go in `docs/progress.md` and spec callouts).
 - **Advance only within the approved roadmap.** If the next row in *Approved roadmap* exists, rewrite the `## Goal` block for it. If it does not, the roadmap is exhausted: write the maintenance/park block below instead of inventing a phase.
 - Any follow-on work the lanes surfaced this run goes under *Proposed (needs user approval)*, not into the approved roadmap. It runs only after the user approves it (which moves it up into *Approved roadmap*).
-- **Next approved phase after Phase 2: Phase 3 (release-and-enforcement).** It is attended once: the lead parks under `## Blocked on user` for the signing key (spec 12.5).
+- **Next approved phase after Phase 2: Phase 3 (release-and-enforcement).** The owner created the signing key ahead of time (spec 12.5, callout of 2026-12-10); the lead parks under `## Blocked on user` only if the secrets are missing.
 
 ### Parking when the roadmap is exhausted
 
@@ -92,10 +92,10 @@ The phases the user signed off on 2026-12-09 (spec section 13.1 has the full del
 
 | Phase | Branch | Implementer -> Reviewers | Effort | Notes |
 |---|---|---|---|---|
-| ~~**0 template-cut**~~ | `phase-0/template-cut` | lead inline | low | SHIPPED 2026-12-09, merge `7b8d59f`. Template cut, decisions settled, spec locked, repository moved to the organization. |
+| ~~**0 template-cut**~~ | `phase-0/template-cut` | lead inline | low | SHIPPED 2026-12-09, merge `24d0baa`. Template cut, decisions settled, spec locked, repository moved to the organization. |
 | ~~**1 skeleton-and-gate**~~ | `phase-1/skeleton-and-gate` | opus -> fable | high | SHIPPED 2026-12-09, pull request #2. Toolchain, Gradle skeleton, seven gate steps, CI. Lesson: run a lane's proposed fix before applying it; check security advisories for any pin below the newest release. |
 | **2 e2e-and-ci** | `phase-2/e2e-and-ci` | opus -> fable | med | Instrumented test, `e2e` step, emulator in CI. No release. Carries three small items from the Phase 1 gate (`docs/progress.md`, "Carried into later phases"). |
-| **3 release-and-enforcement** | `phase-3/release-and-enforcement` | opus -> fable | med | **Attended once:** parks for the owner to create the signing key and set the secrets (spec 12.5). Rulesets applied; first pull-request ship; v0.1.0. Carries four items from the Phase 1 gate (same table), one of them a question for the owner at the park. |
+| **3 release-and-enforcement** | `phase-3/release-and-enforcement` | opus -> fable | med | The signing key and its secrets exist since 2026-12-10 (spec 12.5 callout), so this phase parks only if `gh secret list --env release` no longer shows the four names. Rulesets applied; first pull-request ship; v0.1.0. Carries items from the Phase 1 gate and from the key setup (same table). |
 | **4 plan-view** | `phase-4/plan-view` | opus -> fable | high | Plan model, validator, read-only Plan and Notes screens, theme. v0.2.0. |
 | **5 plan-import** | `phase-5/plan-import` | sonnet -> opus | med | Settings plan section, picker and share import. v0.3.0. |
 | **6 tracking** | `phase-6/tracking` | opus -> fable | high | Stores, sets and checks, progress, rollover. v0.4.0. |

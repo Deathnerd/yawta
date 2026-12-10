@@ -2,7 +2,7 @@
 
 Verdict: **REQUEST CHANGES** (2 blocking, both small; 9 advisory).
 
-Subject: `phase-1/skeleton-and-gate` at `3097f33`, `git diff main...phase-1/skeleton-and-gate`, 38 files. Read-only review: no gate, Gradle, test, or build was run by this lane. Paths are relative to the repository root.
+Subject: `phase-1/skeleton-and-gate` at `8f21540`, `git diff main...phase-1/skeleton-and-gate`, 38 files. Read-only review: no gate, Gradle, test, or build was run by this lane. Paths are relative to the repository root.
 
 ## What was checked, and how
 
@@ -11,7 +11,7 @@ Verified from primary sources or by direct inspection (not taken from the implem
 - Gradle 9.7.1 distribution SHA-256 in `gradle/wrapper/gradle-wrapper.properties:3` equals the value published at services.gradle.org; the committed `gradle-wrapper.jar` hashes to the published 9.7.1 wrapper-jar checksum.
 - Both Android CLI pins in `scripts/android-sdk.sh:43-44` equal the `.sha256` files Google publishes next to the binaries. The command-line tools archive pins (`:38-39`) were not re-hashed by this lane (a 150 MB download each); the green local run and the green CI run each passed that check on their own OS.
 - All five action SHAs in `.github/workflows/ci.yml` resolve to the tags named in their comments (`gh api repos/<owner>/<repo>/commits/<tag>`). `cache-provider` and `validate-wrappers` are real inputs of `setup-gradle` at the pinned SHA.
-- CI: run 48403993702 on the branch head `3097f33` is `success`; 48401530654 (the run the report cites) is `success`; 48400103983 is the failure the report describes.
+- CI: run 48403993702 on the branch head `8f21540` is `success`; 48401530654 (the run the report cites) is `success`; 48400103983 is the failure the report describes.
 - Deviation 1 (Gradle 9.7.1): Kover issue 836 ("Gradle 9.8: Configuration.setVisible(boolean) deprecation warning from Kover 0.9.11") is open with a merged fix PR; issue 842 ("Task.getAnt() deprecation warning on Gradle 9.9 from koverVerify") is closed; the latest Kover release is still 0.9.11; 9.7.1 is the newest 9.7 release and the current Gradle is 9.9.3. True, and a Gradle pin is the narrowest lever because `warning.mode=fail` has no per-plugin exemption. Recorded in spec section 10, the version catalog, and `CLAUDE.md`.
 - Deviation 2 (detekt as CLI): the 1.23.8 plugin source does call `ReportingExtension.file("detekt")`; 1.23.8 is the newest stable on Maven Central; it is built with Kotlin 2.0.21. True. One claim attached to it is not (finding 2).
 - Deviation 6 (`tools:node="remove"`): disassembled the Compose UI artifact on the build's classpath. The only `registerReceiver` call in any AAR dependency besides androidx.core itself is `AndroidComposeView.initializeMediaQueryListeners`, and it passes the constant 2 (`RECEIVER_EXPORTED`). Both merged manifests request zero permissions and the merger log shows the two androidx.core entries rejected. True and narrow today (finding 5 is about tomorrow).

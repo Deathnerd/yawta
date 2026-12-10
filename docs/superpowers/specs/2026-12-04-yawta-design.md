@@ -377,6 +377,15 @@ Keep a Changelog stays the source of release notes. The release pull request ren
 
 An agent prepares `docs/release.md` with these commands and never runs them. Losing the key means users must uninstall and reinstall, which deletes app data.
 
+> **STATE AS OF 2026-12-10** (owner, ahead of Phase 3). Steps 1 to 3 are done; Phase 3 does not park for them. What exists, and where it departs from the list above:
+>
+> - The key is the organization's one Android release key, shared by every Infinite Room Labs Android app, not a key of this project alone (owner's decision). A leak therefore affects every app signed with it, and those apps could hold each other's signature-level permissions.
+> - It is a PKCS12 keystore with an RSA 4096 key valid for 10000 days. PKCS12 has one password, so `YAWTA_KEYSTORE_PASSWORD` and `YAWTA_KEY_PASSWORD` hold the same value. The key alias is not `yawta`; workflows must read it from `YAWTA_KEY_ALIAS`.
+> - The keystore and its password are in the owner's password manager. The owner ran one script, kept outside every repository, that created the key, stored it, read it back, and uploaded it; an agent wrote the script and never ran it or saw a value.
+> - The `release` environment of this repository holds `YAWTA_KEYSTORE_B64` (the keystore as base64 on one line), `YAWTA_KEYSTORE_PASSWORD`, `YAWTA_KEY_ALIAS`, and `YAWTA_KEY_PASSWORD`. The repository variable `YAWTA_CERT_SHA256` holds the certificate's SHA-256 exactly as `keytool -list -v` prints it: upper-case hex pairs separated by colons. A check that compares it with another tool's output must normalise both sides.
+> - The `release` environment has no protection rule and no branch or tag policy yet. Phase 3 restricts it to `v*` tags before the release workflow reads a secret.
+> - Step 4 (local signed builds) is still open: `fnox` is installed on the development machine, but no `fnox.toml` exists and no keystore file is kept on disk.
+
 ## 13. Phase roadmap and process
 
 Approved by the owner on 2026-12-09. This table is the ceiling: the loop runs these phases and stops. The draft's two largest phases were split (skeleton and end-to-end; tracking and tracked values) so each fits one autonomous run. Every phase from 3 on ends with a tagged release that the owner can install, so progress is visible on the phone early.

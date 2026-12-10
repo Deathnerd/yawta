@@ -1,6 +1,6 @@
 # Progress
 
-Living status doc. Read first, update at every phase boundary. Last updated: 2026-12-09.
+Living status doc. Read first, update at every phase boundary. Last updated: 2026-12-10.
 
 ## Current state
 
@@ -10,7 +10,8 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 - The repository is `InfiniteRoomLabs/yawta`. No ruleset exists yet; `main` takes direct pushes through Phase 2 (K-17).
 - `<gate-steps>` (in `TESTING.md`) is the only template placeholder left; Phase 2 fills it once the `e2e` step exists.
 - Tooling on the development machine: `mise`, `adb`, and an Android emulator image with hardware acceleration are present. `mise run redact` is wired through a gitignored `mise.local.toml`.
-- No secrets exist yet. The signing key is created by the owner in Phase 3.
+- The release signing key exists (created by the owner on 2026-12-10, ahead of Phase 3): the `release` environment holds the four `YAWTA_*` signing secrets and the repository variable `YAWTA_CERT_SHA256` is set. It is the organization's one Android release key (spec 12.5, STATE AS OF callout). Phase 3 confirms the names with `gh secret list --env release` instead of parking for the key.
+- Every commit by the owner carries a GitHub no-reply address. New commits get it from a repository-level git setting; the earlier ones were rewritten on 2026-12-10 at the owner's request, and `main` and `phase-1/skeleton-and-gate` were force-pushed. Trees, messages, and dates did not change, but 19 of the 23 commit hashes did: the hashes cited in `GOAL.md`, in this file, and in `docs/phases/1/reports/` were updated to the new ones. The Phase 1 merge is `da444c3`. The old hashes still resolve on GitHub through pull requests 1 and 2, which keep their own copies of the old commits.
 
 ## Phase ledger
 
@@ -18,7 +19,7 @@ A shipped phase is identified by its pull request; the merge commit is the one `
 
 | Phase | Status | Branch / merge | Notes |
 |---|---|---|---|
-| 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `7b8d59f` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
+| 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `24d0baa` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
 | 1 skeleton-and-gate | SHIPPED 2026-12-09 | `phase-1/skeleton-and-gate`, pull request #2 | Toolchain, Gradle skeleton, seven gate steps, CI. Reports in `docs/phases/1/reports/` |
 | 2 e2e-and-ci | not started | `phase-2/e2e-and-ci` | Instrumented test, `e2e` step, emulator in CI |
 | 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | Attended once (signing key). Rulesets, release workflow, v0.1.0 |
@@ -43,7 +44,8 @@ Findings of the Phase 1 review gate that were triaged as "not in this phase". Ea
 | Phase 3 | Gradle dependency verification (`gradle/verification-metadata.xml`, SHA-256), generated on Gradle 9.9.2 or later | SEC advisory 5 |
 | Phase 3 | Release workflow: a signed build with empty signing secrets must fail, not produce an unsigned APK; the signed build runs without the configuration cache and the build cache; no `secrets: inherit` | SEC advisory 7 |
 | Phase 3 | `dependenciesInfo { includeInApk = false }` for the release APK | SEC advisory 12 |
-| Phase 3 | Ask the owner, at the signing-key park, whether commits should carry a no-reply address from then on (history before v0.1.0 can still be rewritten, R-12) | SEC advisory 11 |
+| Phase 3 | Restrict the `release` environment to `v*` tags before the release workflow reads a secret; it was created without any protection rule | spec 12.5 callout of 2026-12-10 |
+| Phase 3 | The key alias is not `yawta` and the two password secrets are equal (PKCS12); the fingerprint variable uses keytool's colon-separated form | spec 12.5 callout of 2026-12-10 |
 | Phase 10 | Backup rules (`dataExtractionRules`), with fact X-9 | SEC advisory 10 |
 
 ## Discoveries

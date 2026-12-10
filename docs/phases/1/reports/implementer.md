@@ -1,6 +1,6 @@
 # Phase 1 (skeleton-and-gate) -- implementer report
 
-Status: done. `mise run check` passes all seven steps on a clean tree on the Windows development machine (HEAD `8090532`) and in CI on Linux (draft pull request #2, run 48401530654, conclusion `success`). Everything is committed and pushed to `phase-1/skeleton-and-gate`. Nothing is merged; the pull request is still a draft.
+Status: done. `mise run check` passes all seven steps on a clean tree on the Windows development machine (HEAD `b1cfe4c`) and in CI on Linux (draft pull request #2, run 48401530654, conclusion `success`). Everything is committed and pushed to `phase-1/skeleton-and-gate`. Nothing is merged; the pull request is still a draft.
 
 Paths below are relative to the repository root; `<repo>` stands for the absolute checkout path in captured output.
 
@@ -67,7 +67,7 @@ Both run in the `test` step (`:app:testDebugUnitTest`): 2 tests, 0 failures, 0 s
 - Whole app, excluding `@Composable` functions, `ComposableSingletons*`, and `BuildConfig`: 90 percent of lines (9 of 10), no branches. Floor 85: passes. The one uncovered line is the `lateinit` getter's "not initialized" throw in `YawtaApplication.container`. `MainActivity` is not excluded; the Robolectric test covers it.
 - `domain`: no classes yet, so Kover reports "No sources" and the 95 percent line / 90 percent branch floors pass vacuously. The planted class below proves they bite.
 
-## Tail of the last local `mise run check` (HEAD `8090532`, clean tree)
+## Tail of the last local `mise run check` (HEAD `b1cfe4c`, clean tree)
 
 ANSI colours removed, the absolute checkout path replaced by `<repo>`, and LikeC4's check mark shown as `[ok]` (docs are ASCII-only); everything else verbatim.
 
@@ -158,25 +158,25 @@ Step summary of that run: `fmt` BUILD SUCCESSFUL, `lint` BUILD SUCCESSFUL, `bann
 ## Pull request and CI
 
 - Draft pull request: #2, "Phase 1: skeleton and gate" (https://github.com/InfiniteRoomLabs/yawta/pull/2).
-- First run (48400103983) failed at `lint`: GitHub's runner exports `ANDROID_SDK_ROOT` for its preinstalled SDK and the Android Gradle plugin refuses two SDK locations. Fixed in `a9b8a53` (`ANDROID_SDK_ROOT = false` in `mise.toml`).
+- First run (48400103983) failed at `lint`: GitHub's runner exports `ANDROID_SDK_ROOT` for its preinstalled SDK and the Android Gradle plugin refuses two SDK locations. Fixed in `f55475e` (`ANDROID_SDK_ROOT = false` in `mise.toml`).
 - Green run: https://github.com/InfiniteRoomLabs/yawta/actions/runs/48401530654 -- job `check`, conclusion `success`, about 5.5 minutes; all seven steps passed (`check.sh: all OK`); artifacts `test-reports`, `coverage-report`, `lint-reports`, `debug-apk` uploaded; no annotations. This report's commit is docs-only and will trigger one more run.
 
 ## `git log --oneline main..phase-1/skeleton-and-gate` (before this report's commit)
 
 ```text
-8090532 docs(spec): record how the domain import rule reads compiled classes
-0796be0 chore(gate): report every failing lint and coverage check, and print test failures in full
-a9b8a53 fix: keep CI on the repository's SDK and ignore the Compose stability marker
-a91dd16 ci: run the full gate with the pinned Android SDK and keep its reports
-41ed6d7 feat(gate): run fmt, lint, banned, test, cover, build, and arch in check.sh
-2c98aca feat(app): add the Gradle build and an app that shows its name
-625d31c feat(build): pin the JDK and install the Android SDK with mise run sdk
-f0f1923 fix(arch): write the generated diagrams with LF line endings
-bd67c60 chore: add .gitattributes and renormalize line endings
-acc3f81 docs(spec): record the Phase 1 premise check
+b1cfe4c docs(spec): record how the domain import rule reads compiled classes
+010edeb chore(gate): report every failing lint and coverage check, and print test failures in full
+f55475e fix: keep CI on the repository's SDK and ignore the Compose stability marker
+e14091d ci: run the full gate with the pinned Android SDK and keep its reports
+df54b60 feat(gate): run fmt, lint, banned, test, cover, build, and arch in check.sh
+3056ded feat(app): add the Gradle build and an app that shows its name
+b672cb8 feat(build): pin the JDK and install the Android SDK with mise run sdk
+976d067 fix(arch): write the generated diagrams with LF line endings
+7f5f3c5 chore: add .gitattributes and renormalize line endings
+9eb0f0b docs(spec): record the Phase 1 premise check
 ```
 
-`acc3f81` is the lead's. `git status --porcelain`: empty (before and after the last gate run).
+`9eb0f0b` is the lead's. `git status --porcelain`: empty (before and after the last gate run).
 
 ## Spec discrepancies, exceptions, and ambiguities
 

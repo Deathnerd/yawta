@@ -2,13 +2,13 @@
 
 Verdict: **NEEDS WORK** (3 blocking, 9 advisory).
 
-Subject: `phase-1/skeleton-and-gate` at `2dd3607` (12 commits ahead of `main`), on the Windows development machine, 2026-12-09. Everything below was run, not read, unless it says "by reading". Paths are relative to the repository root; `<repo>` stands for the absolute checkout path. Raw logs are in `build/qa/` (gitignored, local only); the file name is given with each result.
+Subject: `phase-1/skeleton-and-gate` at `8c03872` (12 commits ahead of `main`), on the Windows development machine, 2026-12-09. Everything below was run, not read, unless it says "by reading". Paths are relative to the repository root; `<repo>` stands for the absolute checkout path. Raw logs are in `build/qa/` (gitignored, local only); the file name is given with each result.
 
 The gate itself is green and every step bites. The verdict is NEEDS WORK because one gate step lets through what the spec says it stops (finding 1), a documented tripwire does not exist (finding 2), and the shipped manifest exports a component nothing records or checks (finding 3). All three are small fixes. One fix proposed by another lane would break the gate and should not be applied (finding 4).
 
 ## 1. The gate on the current tree
 
-`mise run check > build/qa/gate-full.log 2>&1` at `2dd3607`: exit 0, about 2 min 50 s. `git status --porcelain` was empty before and after. Run three times in all (at the start, and twice at the end after all plants were removed): exit 0 each time, tree clean each time. The second run passed but printed the stale-cache stack trace described in finding 5; the third, after that was repaired, shows a normal `lint` step again.
+`mise run check > build/qa/gate-full.log 2>&1` at `8c03872`: exit 0, about 2 min 50 s. `git status --porcelain` was empty before and after. Run three times in all (at the start, and twice at the end after all plants were removed): exit 0 each time, tree clean each time. The second run passed but printed the stale-cache stack trace described in finding 5; the third, after that was repaired, shows a normal `lint` step again.
 
 ```text
 == fmt ==      BUILD SUCCESSFUL
@@ -40,10 +40,10 @@ Two caveats on that first run, both closed afterwards:
 | 5 | Module `app` | met | `aapt2 dump badging` on both APKs: package `com.infiniteroomlabs.yawta`, versionCode 1, versionName `0.0.0-dev`, `minSdkVersion:'26'`, `targetSdkVersion:'37'`, compileSdk 37, `application-label:'yawta'`, launchable activity `...ui.MainActivity`; `application-debuggable` only in debug. `app-debug.apk` 12.9 MB, `app-release-unsigned.apk` 785 KB (minified, no signature entries). `aapt2 dump permissions` on both APKs: none. But see finding 3 for an exported component |
 | 6 | Tests | met | Two tests, both `happy_`, both in the `test` step. The domain rule re-proven red by QA (section D) |
 | 7 | Gate steps | met, with two exceptions | Seven steps in order, each ran alone (`mise run check -- <step>`), each went red on a plant (section 6), unknown step exits 2, dirty tree exits 1. Exceptions: `banned` does not stop everything the spec table lists (finding 1); "warnings are errors everywhere" has one hole (finding 7) |
-| 8 | CI | met for the pushed head only | `gh pr checks 2` -> `check pass 4m29s`, run 48403993702, head `3097f33`. Local HEAD `2dd3607` is not pushed (finding 6) |
+| 8 | CI | met for the pushed head only | `gh pr checks 2` -> `check pass 4m29s`, run 48403993702, head `8f21540`. Local HEAD `8c03872` is not pushed (finding 6) |
 | 9 | Architecture | met | `docs/architecture/model.c4:13-19` has `yawta.ui` and `user -> yawta.ui`; the `arch` step is green and goes red on a stale diagram |
 | 10 | Docs | met, with one false statement | No `<toolchain>` placeholder left in `CLAUDE.md` or `README.md`; `<gate-steps>` still in `TESTING.md:3`; `.gitignore` covers `.android-sdk/`, `.android-user/`, `.gradle/`, `build/`, `local.properties` (`git check-ignore -v`); `CHANGELOG.md` `[Unreleased]` has the entries. `CLAUDE.md:101` states something that is not true (finding 2) |
-| 11 | Acceptance | met locally; CI green on `3097f33` | Sections 1 and F |
+| 11 | Acceptance | met locally; CI green on `8f21540` | Sections 1 and F |
 
 Ship-stage items (stage 4, not judged here): `docs/progress.md:9-10` and the ledger row still describe the pre-Phase-1 state, and `GOAL.md` is not retargeted yet.
 
@@ -135,9 +135,9 @@ Both test names carry a tag (`happy_`). No skipped, ignored, or assumption-gated
 - QA cleanup: both stale entries were in this machine's local Gradle build cache (outside the repository) and were replaced by re-running the analysis on the clean tree (`Y1-*.log`, `Y2b-*.log`); the last gate run shows a normal `lint` step again (`Z2-gate-final.log`). The stale entries existed only because of QA's own experiment; no other cache was touched.
 - Impact today is limited to the informational version checks. Worth a `CLAUDE.md` gotcha ("a Lint message that contradicts the catalog is a stale cache entry; re-run `:app:lintAnalyzeDebug` and `:app:lintAnalyzeRelease` with `--rerun`"). Declaring the catalog as an input of the Lint analysis tasks may close it; not tested.
 
-### 6. ADVISORY -- the green CI run is for `3097f33`, not for the current head
+### 6. ADVISORY -- the green CI run is for `8f21540`, not for the current head
 
-- `gh pr view 2`: `headRefOid` `3097f33`, `check` SUCCESS (run 48403993702). Local HEAD is `2dd3607`; `git ls-remote origin` shows the branch at `3097f33`. `git diff --stat 3097f33..2dd3607` is three report files, 407 insertions, no code.
+- `gh pr view 2`: `headRefOid` `8f21540`, `check` SUCCESS (run 48403993702). Local HEAD is `8c03872`; `git ls-remote origin` shows the branch at `8f21540`. `git diff --stat 8f21540..8c03872` is three report files, 407 insertions, no code.
 - So the code under review is the code CI passed, but "CI green for the current head" is not literally established, and the fix commit will change code. Push and read `gh pr checks 2` again before the merge.
 
 ### 7. ADVISORY -- the `test` step prints two manifest merger warnings and stays green
@@ -245,7 +245,7 @@ Red, readable, names the class and the type. Removed; the directory is gone. The
 
 Verified by running:
 
-- `git clone --branch phase-1/skeleton-and-gate <repo> <temp>/yawta`, outside the repository. HEAD `2dd3607`, clean, line endings as in deliverable 1. The clone had no `.android-sdk/`, `.android-user/`, `.gradle/`, `.kotlin/`, `build/`, `local.properties`, or `mise.local.toml`.
+- `git clone --branch phase-1/skeleton-and-gate <repo> <temp>/yawta`, outside the repository. HEAD `8c03872`, clean, line endings as in deliverable 1. The clone had no `.android-sdk/`, `.android-user/`, `.gradle/`, `.kotlin/`, `build/`, `local.properties`, or `mise.local.toml`.
 - The installed SDK directory was copied into the clone in place of `mise run sdk` (471 MB; nothing else was copied). `.android-user/` was not copied.
 - `mise run check` in the clone with `GRADLE_OPTS=-Dorg.gradle.caching=false` and the clone trusted for that one command through an environment variable: exit 0 in about 3 minutes, `check.sh: all OK`, 0 tasks `FROM-CACHE`, `application line coverage: 90%`, both tests ran, both APKs built, `git status --porcelain` empty afterwards. The build created `.android-user/` itself (only the debug keystore), so that directory is not a precondition. The clone was deleted.
 
@@ -257,14 +257,14 @@ Not verified on this machine:
 
 - `mise install` on a machine without the tools, and the download half of `mise run sdk`. The Gradle user home was shared with the main checkout, so dependency downloads were not exercised either.
 
-CI as the clean-machine data point: `gh pr checks 2` -> `check pass`, run 48403993702 on `3097f33` (not the current head, finding 6); all steps including `mise run sdk -- --accept-licenses` and `mise run check` succeeded on `ubuntu-latest`. That run restored the SDK from cache; the from-nothing install on Linux is in run 48400103983 (which then failed at `lint` for the `ANDROID_SDK_ROOT` reason the implementer fixed).
+CI as the clean-machine data point: `gh pr checks 2` -> `check pass`, run 48403993702 on `8f21540` (not the current head, finding 6); all steps including `mise run sdk -- --accept-licenses` and `mise run check` succeeded on `ubuntu-latest`. That run restored the SDK from cache; the from-nothing install on Linux is in run 48400103983 (which then failed at `lint` for the `ANDROID_SDK_ROOT` reason the implementer fixed).
 
 ## Not verified
 
 - The wrong-checksum and missing-license-flag paths of `scripts/android-sdk.sh` (not re-run; implementer evidence and the code-review lane's reading stand).
 - Whether the fixes proposed by the other lanes work. QA ran none of them, except to show that code-review finding 4's change turns the gate red.
 - detekt on post-2.0 constructs other than the two tried.
-- CI on `2dd3607`.
+- CI on `8c03872`.
 
 ## Tree state
 

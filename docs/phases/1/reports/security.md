@@ -2,7 +2,7 @@
 
 Verdict: **BLOCK** (2 blocking findings, 10 advisory).
 
-Branch `phase-1/skeleton-and-gate`, commits `acc3f81..3097f33`, 38 files, reviewed read-only on 2026-12-09. No tracked file was changed, nothing was committed, and no Gradle task, test, build, or `mise run check` was run. Network reads went only to vendor endpoints (services.gradle.org, dl.google.com, developer.android.com, repo1.maven.org, plugins.gradle.org, raw.githubusercontent.com, the GitHub API). Downloaded binaries were hashed and inspected statically and never executed. No `YAWTA_*` variable was read or printed.
+Branch `phase-1/skeleton-and-gate`, commits `9eb0f0b..8f21540`, 38 files, reviewed read-only on 2026-12-09. No tracked file was changed, nothing was committed, and no Gradle task, test, build, or `mise run check` was run. Network reads went only to vendor endpoints (services.gradle.org, dl.google.com, developer.android.com, repo1.maven.org, plugins.gradle.org, raw.githubusercontent.com, the GitHub API). Downloaded binaries were hashed and inspected statically and never executed. No `YAWTA_*` variable was read or printed.
 
 The supply-chain pins themselves are sound: every checksum, tag, and coordinate I could check against a vendor source matched (table below). The two blocking items are a known-vulnerable Gradle release held back on purpose, and an exported library receiver that the merged manifest carries without a record.
 
@@ -146,7 +146,7 @@ The supply-chain pins themselves are sound: every checksum, tag, and coordinate 
 
 ## Implementer claims
 
-Deviations 4, 5, 6, 8, 9, 10, and 16 were checked and hold. Deviation 1 holds as written but leaves out finding 1. One small inaccuracy, not a security matter: the report gives run 48401530654 as the green run for HEAD `8090532`; that run was on `0796be0`. The latest run, 48403993702 on `3097f33`, is green.
+Deviations 4, 5, 6, 8, 9, 10, and 16 were checked and hold. Deviation 1 holds as written but leaves out finding 1. One small inaccuracy, not a security matter: the report gives run 48401530654 as the green run for HEAD `b1cfe4c`; that run was on `010edeb`. The latest run, 48403993702 on `8f21540`, is green.
 
 ## Could not establish
 
