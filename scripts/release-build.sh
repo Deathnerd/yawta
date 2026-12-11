@@ -5,9 +5,9 @@
 #   1. refuses unless every input below is set and not blank (it names the
 #      empty ones, never a value), the tag is a release tag, the working tree
 #      is clean, and the tag, if it exists here, names HEAD;
-#   2. writes the keystore from YAWTA_KEYSTORE_B64 into a new directory that
-#      only this user can read, and removes that directory when it ends,
-#      whether it succeeds, fails, or is interrupted;
+#   2. writes the keystore from YAWTA_KEYSTORE_B64 into a new directory (on
+#      Linux, readable by this user only), and removes that directory when it
+#      ends, whether it succeeds, fails, or is interrupted;
 #   3. builds the release APK with Gradle, signed (-Pyawta.signed=true makes
 #      the build fail instead of producing an unsigned APK), with the version
 #      name and code from the tag and the commit from HEAD, without a Gradle
@@ -53,14 +53,16 @@ fi
 echo "release-build: version $release_version_name, version code $release_version_code, commit $commit"
 
 # 2. The keystore, in a directory of its own that the EXIT trap removes.
+# umask 077: on Linux the directory and the file are the user's alone (0700
+# and 0600); on Windows they inherit the access rules of the parent directory.
+umask 077
 if [ -n "${usage_keystore_dir:-}" ]; then
   keystore_dir="$usage_keystore_dir"
   [ ! -e "$keystore_dir" ] || fail "$keystore_dir exists already; the keystore goes into a new directory"
   mkdir -p "$(dirname "$keystore_dir")"
-  mkdir -m 700 "$keystore_dir"
+  mkdir "$keystore_dir" || fail "cannot create $keystore_dir"
 else
-  keystore_dir=$(mktemp -d)
-  chmod 700 "$keystore_dir"
+  keystore_dir=$(mktemp -d) || fail "cannot create a temporary directory"
 fi
 remove_keystore() {
   rm -rf "$keystore_dir"
@@ -70,10 +72,9 @@ trap remove_keystore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 keystore="$keystore_dir/release.p12"
-(
-  umask 077
-  printf '%s' "$YAWTA_KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d >"$keystore"
-) 2>/dev/null || fail "YAWTA_KEYSTORE_B64 is not valid base64"
+printf '%s' "$YAWTA_KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d >"$keystore" 2>/dev/null ||
+  fail "YAWTA_KEYSTORE_B64 is not valid base64"
+umask 022
 [ -s "$keystore" ] || fail "YAWTA_KEYSTORE_B64 decodes to nothing"
 keystore_for_gradle="$keystore"
 if command -v cygpath >/dev/null 2>&1; then keystore_for_gradle=$(cygpath -w "$keystore"); fi
