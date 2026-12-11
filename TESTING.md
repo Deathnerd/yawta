@@ -1,6 +1,6 @@
 # TESTING.md -- how yawta tests
 
-Referenced from `CLAUDE.md` and `README.md`. This is the single source of truth for **how we test**; the concrete steps are the ones `scripts/check.sh` runs (`<gate-steps>`).
+Referenced from `CLAUDE.md` and `README.md`. This is the single source of truth for **how we test**; the concrete steps are the ones `scripts/check.sh` runs (`fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`).
 
 ## The green rule -- always run green, never ignore, never silence
 

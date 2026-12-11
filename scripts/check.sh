@@ -1,5 +1,5 @@
 #!/usr/bin/env -S usage bash
-#USAGE arg "[step]" help="A single gate step (fmt, lint, banned, test, cover, build, arch), or 'all' (default: all)"
+#USAGE arg "[step]" help="A single gate step (fmt, lint, banned, test, cover, build, e2e, arch), or 'all' (default: all)"
 
 set -euo pipefail
 
@@ -68,20 +68,28 @@ banned_report() {
 run_banned() {
   echo "== banned =="
   local failed=0 files hits
+  local issue_link='https://github\.com/InfiniteRoomLabs/yawta/issues/[0-9]+([^[:alnum:]]|$)'
   files=$(banned_files)
 
   # 1. Silenced tests and suppressions need a link to an issue of this
   #    repository on the same line. Any use-site target (@file:, @get:, ...),
   #    bracket form (@[...]), or qualified name (@kotlin.Suppress,
-  #    @org.junit.Ignore) counts, and so does every assume*(...) call.
+  #    @org.junit.Ignore) counts, and so does every assume*(...) call or
+  #    AssumptionViolatedException. The androidx.test filters that skip a
+  #    device test on some devices, mark it flaky, or let a project define its
+  #    own skip (@SdkSuppress, @RequiresDevice, @FlakyTest, @CustomFilter)
+  #    count too, and so does an import alias or a typealias of any of these
+  #    annotations, which would hide its name from the @ form.
+  local silencers='(Ignore|Disabled|Suppress|SdkSuppress|RequiresDevice|FlakyTest|CustomFilter)'
   hits=$(printf '%s\n' "$files" | while IFS= read -r f; do
     [ -f "$f" ] || continue
-    grep -nHE '@([[:alnum:]_]+:)?(\[[^]]*)?([[:alnum:]_]+\.)*(Ignore|Disabled|Suppress)|assume[A-Z][[:alnum:]]*[[:space:]]*\(|noinspection|tools:ignore' "$f" |
-      grep -vE 'https://github\.com/InfiniteRoomLabs/yawta/issues/[0-9]+([^[:alnum:]]|$)' || true
+    grep -nHE "@([[:alnum:]_]+:)?(\\[[^]]*)?([[:alnum:]_]+\\.)*$silencers|assume[A-Z][[:alnum:]]*[[:space:]]*\\(|AssumptionViolatedException|import[[:space:]].*\\.$silencers[[:space:]]+as[[:space:]]|typealias[[:space:]].*$silencers|noinspection|tools:ignore" "$f" |
+      grep -vE "$issue_link" || true
   done)
   banned_report "silenced test or suppression without a link to an issue of this repository on the same line" "$hits"
 
-  # 2. Every test method name starts with a taxonomy tag (TESTING.md). A test
+  # 2. Every test method name starts with a taxonomy tag (TESTING.md), in
+  #    every test source set (test, androidTest, and any variant's). A test
   #    is any function under an annotation named Test, qualified or not, on
   #    its own line or on the function's line.
   hits=$(printf '%s\n' "$files" | { grep -E '^app/src/[^/]*[tT]est[^/]*/.*\.kt$' || true; } |
@@ -117,6 +125,18 @@ run_banned() {
     done
   })
   banned_report "baseline or suppress files or configuration" "$hits"
+
+  # 4. A detekt rule or rule set switched off in the detekt configuration
+  #    (`active: false`, or YAML's `no` and `off`) needs a link to an issue
+  #    of this repository on the same line. Block or flow style
+  #    (`Rule: {active: false}`), a quoted key, and a space before the colon
+  #    all count.
+  hits=$(printf '%s\n' "$files" | { grep -E '^config/detekt/' || true; } | while IFS= read -r f; do
+    [ -f "$f" ] || continue
+    grep -nHiE '^[^#]*active["'\'']?[[:space:]]*:[[:space:]]*["'\'']?(false|no|off)["'\'']?([[:space:],}]|#|$)' "$f" |
+      grep -vE "$issue_link" || true
+  done)
+  banned_report "detekt rule switched off without a link to an issue of this repository on the same line" "$hits"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "banned: clean"
@@ -167,6 +187,150 @@ run_build() {
   gradle :app:assembleDebug :app:assembleRelease :app:checkManifestPermissions
 }
 
+# The SDK directory as a path this shell can run programs from (mise sets
+# ANDROID_HOME to a Windows path on Windows).
+sdk_dir() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -u "$ANDROID_HOME"; else printf '%s\n' "$ANDROID_HOME"; fi
+}
+
+# Where both instrumented test tasks write their result files (TEST-*.xml).
+# A connected device's file is named after the device, with spaces and
+# parentheses, so these names are never word-split.
+e2e_results=app/build/outputs/androidTest-results
+
+# A green test task proves nothing when no test ran (a runner filter, an empty
+# source set): every result file must report at least one test and no skip,
+# and there must be one.
+e2e_ran_a_test() {
+  local all ran
+  all=$(find "$e2e_results" -type f -name 'TEST-*.xml' 2>/dev/null || true)
+  ran=$(grep -rlE --include='TEST-*.xml' '<testsuites [^>]*tests="[1-9][0-9]*"[^>]*skipped="0"' "$e2e_results" 2>/dev/null || true)
+  if [ -z "$ran" ] || [ "$(printf '%s\n' "$all" | wc -l)" -ne "$(printf '%s\n' "$ran" | wc -l)" ]; then
+    echo "e2e: no instrumented test ran, or one was skipped (every result file under $e2e_results must report a test and no skip); this step fails rather than skips (spec K-18)."
+    return 1
+  fi
+  printf 'e2e: tests ran, none skipped: %s\n' "$ran"
+}
+
+# The test task prints only "There were failing tests"; the reason is in the
+# result files. Prints each failed test, its failure message, and the stack
+# frames in this app's own code (the line that failed).
+e2e_print_failures() {
+  find "$e2e_results" -type f -name 'TEST-*.xml' -exec awk '
+    function attr(name,   v) {
+      v = $0
+      if (!sub(".*[[:space:]]" name "=\"", "", v)) return ""
+      sub(/".*/, "", v)
+      return v
+    }
+    function show(s) {
+      if (sub(/<\/(failure|error)>.*/, "", s)) body = 0
+      if (s == "" || s ~ /^[[:space:]]+\.\.\. [0-9]+ more/) return
+      if (s ~ /^[[:space:]]+at / && s !~ /^[[:space:]]+at com\.infiniteroomlabs\./) return
+      sub(/^[[:space:]]+/, "  ", s)
+      gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s)
+      gsub(/&apos;/, "\047", s); gsub(/&amp;/, "\\&", s)
+      print "    " s
+    }
+    /<testcase[[:space:]]/ { test = attr("classname") "." attr("name") }
+    /<(failure|error)[[:space:]>\/]/ {
+      print "e2e: FAILED " test
+      if ($0 ~ /<(failure|error)[^>]*\/>/) { show(attr("message")); next }
+      body = 1
+      line = $0
+      sub(/.*<(failure|error)[^>]*>/, "", line)
+      show(line)
+      next
+    }
+    body { show($0) }
+  ' {} + 2>/dev/null || true
+}
+
+# e2e_test <task>: one instrumented test task on an empty result directory.
+# Fails when the task fails (after printing what failed) or when no test ran.
+e2e_test() {
+  local status=0
+  rm -rf "$e2e_results"
+  gradle "$1" --rerun || status=$?
+  if [ "$status" -ne 0 ]; then
+    e2e_print_failures
+    return "$status"
+  fi
+  e2e_ran_a_test
+}
+
+# The application id (app/build.gradle.kts): debug and release share it.
+e2e_app_id=com.infiniteroomlabs.yawta
+
+# Instrumented tests (src/androidTest) on a device (spec section 10, K-18).
+# A device adb lists is used only when E2E_DEVICE_SERIAL names its serial
+# (a comma-separated list), or when it is an emulator (ro.kernel.qemu is 1)
+# on which the app is not installed: the connected test task installs the
+# debug build and removes the app, data included, when it ends, so it never
+# touches a phone or an installed app unasked. Every other listed device is
+# skipped with its reason. The chosen serials go to Gradle in ANDROID_SERIAL
+# (the Android Gradle plugin splits it on commas and fails on a serial it does
+# not find). With none chosen the Gradle managed device `api37`
+# (testOptions.managedDevices in app/build.gradle.kts) runs the tests; Gradle
+# boots it from the repository's SDK and shuts it down afterwards. With no
+# usable device and no hardware virtualization the step fails and says what
+# is missing; it never skips.
+#
+# Both test tasks get --rerun: Gradle would otherwise skip them as up-to-date
+# whenever the APKs and the device definition are unchanged, but a device
+# test's result also depends on the device, so every gate run runs them.
+run_e2e() {
+  echo "== e2e =="
+  local sdk adb listing listed serial state accel serials="" why
+  [ -n "${ANDROID_HOME:-}" ] || {
+    echo "e2e: ANDROID_HOME is not set; run the gate as 'mise run check'"
+    return 1
+  }
+  sdk=$(sdk_dir)
+  adb="$sdk/platform-tools/adb"
+  # Every pinned SDK package, the emulator and the system image included, is
+  # installed; if not, the SDK script names what is missing and how to get it.
+  # Started through bash, without its flag, it never installs anything.
+  bash scripts/android-sdk.sh
+  # Only the repository's adb.
+  if ! listing=$("$adb" devices); then
+    echo "e2e: the repository's adb (.android-sdk/platform-tools) could not list devices; its own message is above."
+    return 1
+  fi
+  # "<serial> <state>" per device ("no permissions (...)" is a state too);
+  # Windows adb ends its lines with CR.
+  listed=$(printf '%s\n' "$listing" | tr -d '\r' |
+    awk 'NR > 1 && NF >= 2 { serial = $1; $1 = ""; sub(/^[[:space:]]+/, ""); print serial, $0 }')
+  while read -r serial state; do
+    [ -n "$serial" ] || continue
+    if [ "$state" != device ]; then
+      echo "e2e: not using $serial: adb reports it as '$state'."
+    elif [[ ",${E2E_DEVICE_SERIAL:-}," == *",$serial,"* ]]; then
+      serials="${serials:+$serials,}$serial"
+    elif [ "$("$adb" -s "$serial" shell getprop ro.kernel.qemu </dev/null | tr -d '\r' || true)" != 1 ]; then
+      echo "e2e: not using $serial: it is not an emulator. Name it in E2E_DEVICE_SERIAL to run on it; the run installs the debug build and removes the app, data included, when it ends."
+    elif [ -n "$("$adb" -s "$serial" shell pm path "$e2e_app_id" </dev/null | tr -d '\r' || true)" ]; then
+      echo "e2e: not using $serial: $e2e_app_id is installed there. Name it in E2E_DEVICE_SERIAL to run on it; the run replaces the app and removes it, data included, when it ends."
+    else
+      serials="${serials:+$serials,}$serial"
+    fi
+  done <<<"$listed"
+  if [ -n "$serials" ]; then
+    echo "e2e: on the device(s) $serials (passed to Gradle as ANDROID_SERIAL)"
+    ANDROID_SERIAL="$serials" e2e_test :app:connectedDebugAndroidTest
+    return
+  fi
+  if [ -n "$listed" ]; then why="adb lists no device the gate may use"; else why="adb lists no device"; fi
+  if ! accel=$("$sdk/emulator/emulator" -accel-check 2>&1 | tr -d '\r'); then
+    printf '%s\n' "$accel"
+    echo "e2e: $why, and the emulator cannot run here: this machine offers it no hardware virtualization (KVM on Linux, the Windows Hypervisor Platform on Windows)."
+    echo "e2e: start an emulator, name a device in E2E_DEVICE_SERIAL, or enable virtualization; this step fails rather than skips (spec K-18)."
+    return 1
+  fi
+  echo "e2e: $why; Gradle starts the managed device api37 ($(printf '%s\n' "$accel" | grep -iE 'usable|installed' | head -n 1))"
+  e2e_test :app:api37DebugAndroidTest
+}
+
 run_arch() {
   echo "== arch =="
   if ! ls docs/architecture/*.c4 >/dev/null 2>&1; then
@@ -185,7 +349,7 @@ run_arch() {
   # when this project has a Node test runner.
 }
 
-steps=(fmt lint banned test cover build arch)
+steps=(fmt lint banned test cover build e2e arch)
 
 run_step() {
   case "$1" in
@@ -195,6 +359,7 @@ run_step() {
   test) run_test ;;
   cover) run_cover ;;
   build) run_build ;;
+  e2e) run_e2e ;;
   arch) run_arch ;;
   *)
     echo "check.sh: unknown step: $1" >&2

@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.dsl.ManagedVirtualDevice
 import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -62,6 +63,7 @@ android {
         versionCode = versionCodeNumber
         versionName = yawtaVersionName
         buildConfigField("String", "COMMIT", "\"$yawtaCommit\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -111,6 +113,34 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+        // End-to-end tests run with window, transition, and animator
+        // animations off (spec section 11).
+        animationsDisabled = true
+        managedDevices {
+            localDevices {
+                // The device the `e2e` gate step starts when adb lists none
+                // (spec section 10): `:app:api37DebugAndroidTest`. It resolves
+                // to system-images;android-37.0;default;x86_64, the image
+                // `mise run sdk` installs (scripts/android-sdk.sh); the plugin
+                // never downloads one (android.builder.sdkDownload=false).
+                create("api37") {
+                    device = "Pixel 2"
+                    sdkVersion = 37
+                    // "aosp" is the `default` image: no Google services.
+                    systemImageSource = "aosp"
+                    require64Bit = true
+                    // The default image uses 4 KB pages; saying so also stops
+                    // the plugin warning that it cannot tell for API 37.
+                    pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES
+                    // The ABI the tests run as. The plugin defaults to x86_64
+                    // and warns that AGP 10 defaults to arm64-v8a, which this
+                    // image cannot translate. `api37Setup` prints that warning
+                    // even so: AGP 9.5.3 never passes this value to its setup
+                    // task (spec section 10).
+                    testedAbi = "x86_64"
+                }
+            }
+        }
     }
 
     // Warnings are errors and there is no baseline file (spec section 10, K-09).
@@ -153,6 +183,14 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+
+    // Instrumented tests (src/androidTest): only in the test APK, which the
+    // `e2e` step installs next to the debug APK and which never ships.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
 
 // Robolectric runs the JVM tests against an instrumented Android framework

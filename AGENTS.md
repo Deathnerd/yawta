@@ -19,4 +19,8 @@ Native Android companion for a weekly workout plan: today's session, set trackin
 - The `likec4` MCP server in `.mcp.json` is Claude-Code-only. Read `docs/architecture/*.c4` directly and use the CLI for everything else: `mise run arch:validate`, `mise run arch:gen`, `mise run arch:dev`. The rule is the same as for Claude: a structural change to the code updates the model in the same commit, and `mise run check` fails if the committed diagrams in `docs/architecture/generated/` are stale.
 - Secrets come from `fnox exec -- <cmd>`; never read, echo, or log a value.
 
+## The gate
+
+`mise run check` runs eight steps in this order: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`; `mise run check -- <step>` runs one. `e2e` boots a Gradle managed device, which needs hardware virtualization (KVM on Linux, the Windows Hypervisor Platform on Windows); it uses a device that the repository's `adb` lists instead only when that device is an emulator without the app installed or `E2E_DEVICE_SERIAL` names its serial, because the run removes the app and its data afterwards. With no usable device and no virtualization it fails, it never skips, and it fails when no test ran. See `CLAUDE.md` (Commands, Gotchas) for the rest.
+
 Keep this AGENTS.md and `CLAUDE.md` in sync.
