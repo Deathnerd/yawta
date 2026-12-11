@@ -163,10 +163,17 @@ jobs:
           wait "$pid" || status=$?
           echo "status after the interrupt: $status"
           test "$status" -ne 0
+          # mise exits on the signal without waiting for the script, which
+          # removes the keystore once Gradle has stopped; wait for that.
+          for waited in $(seq 0 30); do
+            [ -e "$RUNNER_TEMP/yawta-keystore-int" ] || break
+            sleep 1
+          done
           if [ -e "$RUNNER_TEMP/yawta-keystore-int" ]; then
-            echo "the keystore directory is still there" >&2
+            echo "the keystore directory is still there 30 seconds after mise exited" >&2
             exit 1
           fi
+          echo "the keystore directory was gone $waited seconds after mise exited"
           test ! -e build/release-int/yawta-0.0.1.apk
           echo "no keystore directory left, and no APK written"
       - name: Remove the keystore
