@@ -380,6 +380,8 @@ graph TD
 - Repository settings to match: merge commits only, delete branch on merge.
 - Consequence for the phase loop: after the ruleset is applied, nothing is pushed to `main` directly. A phase branch is pushed, a pull request is opened, CI must pass, and the pull request's merge commit is the phase's `--no-ff` merge. The lead merges it with `gh pr merge --merge` (K-21). Changelog entries, the `docs/progress.md` update, and the `GOAL.md` retarget are committed on the phase branch before the merge, because nothing can be pushed to `main` afterwards.
 
+> **STATE AS OF 2026-12-10** (Phase 3 premise check, read with `gh` on the repository). Before Phase 3: no ruleset exists (the rulesets API answers with an empty list, so it is available to this repository; X-10); merge commits, squash, and rebase are all allowed and branches are not deleted on merge; the `release` environment has no protection rule and no deployment policy; it holds the four `YAWTA_*` secret names and the repository has the variable `YAWTA_CERT_SHA256` (names read, never a value); there is no tag and no release. Order for this phase: the environment's tag policy is applied before any workflow that reads a secret reaches `main`, and the rulesets are applied before the phase's pull request is merged, so that pull request is the first one the ruleset governs.
+
 ### 12.3 Release workflow (`.github/workflows/release.yml`, new)
 
 Trigger: push of a tag matching `v[0-9]+.[0-9]+.[0-9]+`.
