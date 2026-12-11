@@ -61,6 +61,8 @@ if [ -n "${usage_keystore_dir:-}" ]; then
   [ ! -e "$keystore_dir" ] || fail "$keystore_dir exists already; the keystore goes into a new directory"
   mkdir -p "$(dirname "$keystore_dir")"
   mkdir "$keystore_dir" || fail "cannot create $keystore_dir"
+  # Absolute, because Gradle resolves a relative keystore path from app/.
+  keystore_dir=$(cd "$keystore_dir" && pwd) || fail "cannot enter $usage_keystore_dir"
 else
   keystore_dir=$(mktemp -d) || fail "cannot create a temporary directory"
 fi

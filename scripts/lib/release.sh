@@ -114,7 +114,7 @@ release_normalise_digest() {
 # the expected digest, both sides normalised. Prints the scheme lines and the
 # digest; never the certificate's names.
 release_check_certificate() {
-  local apk="$1" expected actual sdk jar output signers
+  local apk="$1" expected actual sdk jar output signers digests
   expected=$(release_normalise_digest "$2")
   if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
     echo "release: the expected certificate digest is not a SHA-256 (64 hex digits, with or without colons)" >&2
@@ -135,19 +135,25 @@ release_check_certificate() {
     return 1
   fi
   if command -v cygpath >/dev/null 2>&1; then jar=$(cygpath -w "$jar"); fi
-  if ! output=$(java -jar "$jar" verify --print-certs -v -Werr "$apk" 2>&1); then
-    printf '%s\n' "$output" | grep -vE '^Signer #[0-9]+ certificate DN:' >&2 || true
+  # --enable-native-access: apksigner's TLS library loads native code, and
+  # JDK 25 warns about that on every run without the grant.
+  if ! output=$(java --enable-native-access=ALL-UNNAMED -jar "$jar" verify --print-certs -v -Werr "$apk" 2>&1); then
+    printf '%s\n' "$output" | grep -v 'certificate DN:' >&2 || true
     echo "release: apksigner does not verify $apk" >&2
     return 1
   fi
   output=$(printf '%s\n' "$output" | tr -d '\r')
   printf '%s\n' "$output" | grep -E '^(Verifies|Verified using|Number of signers)' || true
-  signers=$(printf '%s\n' "$output" | grep -cE '^Signer #[0-9]+ certificate SHA-256 digest: ' || true)
-  if [ "$signers" -ne 1 ]; then
-    echo "release: $apk has $signers signing certificates; a release has exactly one" >&2
+  # With -v apksigner prints the certificate once per signature scheme
+  # ("V2 Signer: certificate SHA-256 digest: ..."); a release has one signer,
+  # so exactly one distinct certificate.
+  signers=$(printf '%s\n' "$output" | sed -n 's/^Number of signers: //p')
+  digests=$(printf '%s\n' "$output" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
+  if [ "$signers" != 1 ] || [ "$(printf '%s' "$digests" | grep -c '^')" -ne 1 ]; then
+    echo "release: $apk has ${signers:-no} signers and $(printf '%s' "$digests" | grep -c '^') distinct signing certificates; a release has exactly one of each" >&2
     return 1
   fi
-  actual=$(release_normalise_digest "$(printf '%s\n' "$output" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')")
+  actual=$(release_normalise_digest "$digests")
   echo "certificate SHA-256: $actual"
   if [ "$actual" != "$expected" ]; then
     echo "release: the signing certificate is not the expected one: expected $expected, got $actual" >&2
