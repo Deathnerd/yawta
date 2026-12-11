@@ -13,13 +13,17 @@
 #    ($ANDROID_USER_HOME/bin), so nothing ever runs an unpinned CLI.
 # 3. Licenses: installing anything needs --accept-licenses (spec K-19). The
 #    owner accepted the SDK terms; the flag keeps that acceptance explicit.
-# 4. Platform, build tools, platform tools: `android sdk install` at exact
-#    versions. Every CLI call passes --sdk (the CLI otherwise defaults to an
-#    SDK elsewhere on the machine) and --no-metrics (no usage reporting).
+# 4. Platform, build tools, platform tools, the emulator, and one system image:
+#    `android sdk install` at exact versions. Every CLI call passes --sdk (the
+#    CLI otherwise defaults to an SDK elsewhere on the machine) and
+#    --no-metrics (no usage reporting). The repository index publishes only a
+#    SHA-1 for each package archive, no SHA-256, and the CLI downloads and
+#    unpacks the archive itself, so these packages are pinned by exact version
+#    and checked by the version they report once installed, not by a digest
+#    this script could compare (spec section 10).
 #
 # Every step checks what is installed first, from local files only, so a
-# second run changes nothing and needs no network. The emulator and a system
-# image are Phase 2.
+# second run changes nothing and needs no network.
 #
 # Bumping a pin:
 # - command-line tools: read the archive's SHA-1 in
@@ -43,11 +47,17 @@ android_cli_sha256_windows=ab6e6a17a700c377561d0e34ddfd14703ce12edc9434224033bfd
 
 # <package path>@<version>. The platform matches compileSdk in
 # app/build.gradle.kts (release 37, minor API level 2); its version is the
-# package revision.
+# package revision. The emulator and the system image are what the `e2e` gate
+# step's Gradle managed device runs on (testOptions.managedDevices in
+# app/build.gradle.kts, which must name the same image): the stable emulator,
+# and the API 37 image without Google services, which needs emulator 37.2.11
+# or later.
 sdk_packages=(
   "platforms/android-37.2@2"
   "build-tools/37.0.0@37.0.0"
   "platform-tools@37.0.3"
+  "emulator@37.3.10"
+  "system-images/android-37.0/default/x86_64@6"
 )
 
 die() {

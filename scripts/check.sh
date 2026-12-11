@@ -1,5 +1,5 @@
 #!/usr/bin/env -S usage bash
-#USAGE arg "[step]" help="A single gate step (fmt, lint, banned, test, cover, build, arch), or 'all' (default: all)"
+#USAGE arg "[step]" help="A single gate step (fmt, lint, banned, test, cover, build, e2e, arch), or 'all' (default: all)"
 
 set -euo pipefail
 
@@ -68,20 +68,24 @@ banned_report() {
 run_banned() {
   echo "== banned =="
   local failed=0 files hits
+  local issue_link='https://github\.com/InfiniteRoomLabs/yawta/issues/[0-9]+([^[:alnum:]]|$)'
   files=$(banned_files)
 
   # 1. Silenced tests and suppressions need a link to an issue of this
   #    repository on the same line. Any use-site target (@file:, @get:, ...),
   #    bracket form (@[...]), or qualified name (@kotlin.Suppress,
-  #    @org.junit.Ignore) counts, and so does every assume*(...) call.
+  #    @org.junit.Ignore) counts, and so does every assume*(...) call. The
+  #    androidx.test filters that skip a device test on some devices or mark it
+  #    flaky (@SdkSuppress, @RequiresDevice, @FlakyTest) count too.
   hits=$(printf '%s\n' "$files" | while IFS= read -r f; do
     [ -f "$f" ] || continue
-    grep -nHE '@([[:alnum:]_]+:)?(\[[^]]*)?([[:alnum:]_]+\.)*(Ignore|Disabled|Suppress)|assume[A-Z][[:alnum:]]*[[:space:]]*\(|noinspection|tools:ignore' "$f" |
-      grep -vE 'https://github\.com/InfiniteRoomLabs/yawta/issues/[0-9]+([^[:alnum:]]|$)' || true
+    grep -nHE '@([[:alnum:]_]+:)?(\[[^]]*)?([[:alnum:]_]+\.)*(Ignore|Disabled|Suppress|SdkSuppress|RequiresDevice|FlakyTest)|assume[A-Z][[:alnum:]]*[[:space:]]*\(|noinspection|tools:ignore' "$f" |
+      grep -vE "$issue_link" || true
   done)
   banned_report "silenced test or suppression without a link to an issue of this repository on the same line" "$hits"
 
-  # 2. Every test method name starts with a taxonomy tag (TESTING.md). A test
+  # 2. Every test method name starts with a taxonomy tag (TESTING.md), in
+  #    every test source set (test, androidTest, and any variant's). A test
   #    is any function under an annotation named Test, qualified or not, on
   #    its own line or on the function's line.
   hits=$(printf '%s\n' "$files" | { grep -E '^app/src/[^/]*[tT]est[^/]*/.*\.kt$' || true; } |
@@ -117,6 +121,16 @@ run_banned() {
     done
   })
   banned_report "baseline or suppress files or configuration" "$hits"
+
+  # 4. A detekt rule or rule set switched off in the detekt configuration
+  #    (`active: false`, or YAML's `no` and `off`) needs a link to an issue
+  #    of this repository on the same line.
+  hits=$(printf '%s\n' "$files" | { grep -E '^config/detekt/' || true; } | while IFS= read -r f; do
+    [ -f "$f" ] || continue
+    grep -nHiE '^[^#]*active:[[:space:]]*["'\'']?(false|no|off)["'\'']?([[:space:]]|#|$)' "$f" |
+      grep -vE "$issue_link" || true
+  done)
+  banned_report "detekt rule switched off without a link to an issue of this repository on the same line" "$hits"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "banned: clean"
@@ -167,6 +181,47 @@ run_build() {
   gradle :app:assembleDebug :app:assembleRelease :app:checkManifestPermissions
 }
 
+# The SDK directory as a path this shell can run programs from (mise sets
+# ANDROID_HOME to a Windows path on Windows).
+sdk_dir() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -u "$ANDROID_HOME"; else printf '%s\n' "$ANDROID_HOME"; fi
+}
+
+# Instrumented tests (src/androidTest) on a device (spec section 10, K-18):
+# every device adb lists, or, when it lists none, the Gradle managed device
+# `api37` (testOptions.managedDevices in app/build.gradle.kts), which Gradle
+# boots from the repository's SDK and shuts down afterwards. With no device
+# and no hardware virtualization the step fails and says what is missing; it
+# never skips.
+run_e2e() {
+  echo "== e2e =="
+  local sdk devices accel
+  [ -n "${ANDROID_HOME:-}" ] || {
+    echo "e2e: ANDROID_HOME is not set; run the gate as 'mise run check'"
+    return 1
+  }
+  sdk=$(sdk_dir)
+  # Every pinned SDK package, the emulator and the system image included, is
+  # installed; if not, the SDK script names what is missing and how to get it.
+  # Started through bash, without its flag, it never installs anything.
+  bash scripts/android-sdk.sh
+  # Only the repository's adb; Windows adb ends its lines with CR.
+  devices=$("$sdk/platform-tools/adb" devices | tr -d '\r' | awk 'NR > 1 && $2 == "device" { print $1 }')
+  if [ -n "$devices" ]; then
+    echo "e2e: on the device(s) adb lists: $(printf '%s ' $devices)"
+    gradle :app:connectedDebugAndroidTest
+    return
+  fi
+  if ! accel=$("$sdk/emulator/emulator" -accel-check 2>&1 | tr -d '\r'); then
+    printf '%s\n' "$accel"
+    echo "e2e: adb lists no device, and the emulator cannot run here: this machine offers it no hardware virtualization (KVM on Linux, the Windows Hypervisor Platform on Windows)."
+    echo "e2e: connect a device or enable virtualization; this step fails rather than skips (spec K-18)."
+    return 1
+  fi
+  echo "e2e: adb lists no device; Gradle starts the managed device api37 ($(printf '%s\n' "$accel" | grep -iE 'usable|installed' | head -n 1))"
+  gradle :app:api37DebugAndroidTest
+}
+
 run_arch() {
   echo "== arch =="
   if ! ls docs/architecture/*.c4 >/dev/null 2>&1; then
@@ -185,7 +240,7 @@ run_arch() {
   # when this project has a Node test runner.
 }
 
-steps=(fmt lint banned test cover build arch)
+steps=(fmt lint banned test cover build e2e arch)
 
 run_step() {
   case "$1" in
@@ -195,6 +250,7 @@ run_step() {
   test) run_test ;;
   cover) run_cover ;;
   build) run_build ;;
+  e2e) run_e2e ;;
   arch) run_arch ;;
   *)
     echo "check.sh: unknown step: $1" >&2
