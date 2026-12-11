@@ -70,6 +70,8 @@ mise run check                        # the gate: fmt lint banned test cover bui
 mise run gradle -- cleanManagedDevices  # delete the managed device; the next e2e run makes it and its boot snapshot again
 mise run check -- <step>              # one gate step
 mise run gradle -- <tasks>            # any other Gradle task, e.g. ktlintFormat
+mise run deps:metadata                # after a version bump: add the new artifacts' SHA-256 to gradle/verification-metadata.xml (see Gotchas)
+mise lock --platform linux-x64,windows-x64  # after changing mise.toml [tools]: rewrite mise.lock, commit both together
 mise run arch:dev                     # live diagram browser at http://localhost:5173
 mise run arch:validate                # LikeC4 syntax + layout-drift check
 mise run arch:fmt                     # format .c4 sources in place
@@ -81,6 +83,8 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 
 ## Gotchas
 
+- Gradle verifies every artifact it resolves (plugins included) against the SHA-256 in `gradle/verification-metadata.xml`, strictly; javadoc and sources jars are exempt so an IDE import works. After a version bump, a new dependency, or a Gradle or plugin upgrade, the gate fails with "Dependency verification failed". Then: (1) `mise run deps:metadata` here (Windows), review `git diff`, commit, push; (2) the "Dependency metadata" workflow runs the same task on Linux for the pull request and fails if Linux added entries (aapt2 has a `-windows` and a `-linux` jar); (3) `gh run download <run-id> -n verification-metadata-linux -D build/deps-linux`, copy that file over `gradle/verification-metadata.xml`, review the diff (Linux additions only), commit, push. Gradle records whatever the repositories serve, so review is the only check a new entry gets. A checksum that changes for an artifact already listed is a stop, never something to regenerate away. The task never removes entries of versions no longer used.
+- `mise.lock` pins every tool's download URL and SHA-256 for linux-x64 and windows-x64. `jdx/mise-action` installs with `--locked` when the file exists, so CI fails if a tool in `mise.toml [tools]` has no entry for Linux. After changing `[tools]`, run `mise lock --platform linux-x64,windows-x64` and commit both files. Locally, `mise install --locked` also covers tools from your own global mise config and fails on those; name the project's tools (`mise install --locked usage node pnpm java`).
 - `#USAGE` directives take **no space** after `#`. `usage` 6.0.0 silently ignores `# USAGE`, and the script then runs with every `usage_*` variable unset.
 - The changelog guard and version guard are Claude hooks from agent-ops, not git hooks. If a commit is blocked, read the message and fix the staging -- do not bypass.
 - `.claude/` is committed through a `.gitignore` allowlist (`settings.json` and `.gitignore` only). `git add .claude/anything-else` is silently ignored.

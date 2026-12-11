@@ -47,6 +47,10 @@ run = "scripts/android-sdk.sh"
 description = "Public-repo hygiene check on the staged index; `mise run redact -- --range main..<branch>` for a branch"
 run = "scripts/redaction-check.sh"
 
+[tasks."deps:metadata"]
+description = "Add the SHA-256 of every artifact the gate resolves to gradle/verification-metadata.xml (after a version bump); review the diff"
+run = "scripts/dependency-metadata.sh"
+
 [tasks."changelog:section"]
 description = "Print the body of one version's CHANGELOG.md section: `mise run changelog:section -- 0.1.0`; fails when it is missing or empty"
 run = "scripts/changelog-section.sh"
