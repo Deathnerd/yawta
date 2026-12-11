@@ -142,19 +142,33 @@ jobs:
           test ! -e "$RUNNER_TEMP/yawta-keystore"
           ls -l build/release
           (cd build/release && sha256sum --check --strict -- *.sha256)
+      # Ctrl-C in a terminal: SIGINT to the whole process group, Gradle
+      # included, while the keystore is on disk and the build is running.
       - name: An interrupted signed build leaves no keystore behind
         run: |
-          set +e
+          rm -rf app/build build/release-int
           YAWTA_KEYSTORE_B64="$TW_B64" YAWTA_KEYSTORE_PASSWORD="$TW_PW" YAWTA_KEY_PASSWORD="$TW_PW" \
             YAWTA_KEY_ALIAS=throwaway-key YAWTA_CERT_SHA256="$TW_DIGEST" \
-            timeout -s INT 15 mise run release:build -- v0.0.1 --out build/release-int --keystore-dir "$RUNNER_TEMP/yawta-keystore-int"
-          echo "status after the interrupt: $?"
-          sleep 15
+            setsid mise run release:build -- v0.0.1 --out build/release-int --keystore-dir "$RUNNER_TEMP/yawta-keystore-int" &
+          pid=$!
+          for _ in $(seq 1 60); do
+            [ -e "$RUNNER_TEMP/yawta-keystore-int/release.p12" ] && break
+            sleep 1
+          done
+          test -e "$RUNNER_TEMP/yawta-keystore-int/release.p12"
+          echo "the keystore is on disk; interrupting the build in 5 seconds"
+          sleep 5
+          kill -INT -- "-$pid"
+          status=0
+          wait "$pid" || status=$?
+          echo "status after the interrupt: $status"
+          test "$status" -ne 0
           if [ -e "$RUNNER_TEMP/yawta-keystore-int" ]; then
             echo "the keystore directory is still there" >&2
             exit 1
           fi
-          echo "no keystore directory left"
+          test ! -e build/release-int/yawta-0.0.1.apk
+          echo "no keystore directory left, and no APK written"
       - name: Remove the keystore
         if: ${{ always() }}
         run: rm -rf "$RUNNER_TEMP/yawta-keystore" "$RUNNER_TEMP/yawta-keystore-int"
