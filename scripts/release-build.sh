@@ -66,9 +66,20 @@ if [ -n "${usage_keystore_dir:-}" ]; then
 else
   keystore_dir=$(mktemp -d) || fail "cannot create a temporary directory"
 fi
+# On Windows the Gradle process that just failed can still hold the keystore
+# open for a moment, and the removal fails; it is retried for ten seconds.
 remove_keystore() {
-  rm -rf "$keystore_dir"
-  echo "release-build: removed the keystore directory" >&2
+  local try
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    rm -rf "$keystore_dir" 2>/dev/null || true
+    if [ ! -e "$keystore_dir" ]; then
+      echo "release-build: removed the keystore directory" >&2
+      return 0
+    fi
+    [ "$try" -eq 10 ] || sleep 1
+  done
+  echo "release-build: could not remove the keystore directory $keystore_dir; remove it by hand" >&2
+  exit 1
 }
 trap remove_keystore EXIT
 trap 'exit 130' INT
