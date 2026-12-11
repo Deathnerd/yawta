@@ -31,7 +31,6 @@ class ColdStartTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    /** The launcher entry carries the label, and a cold start through it shows the label on screen. */
     @Test
     fun happy_a_cold_start_shows_the_launcher_label() =
         uiAutomator {
@@ -59,14 +58,15 @@ class ColdStartTest {
      * A precondition about the device, not about the app. A slow first boot
      * can leave an "isn't responding" dialog for another process (System UI)
      * in front, and the Gradle managed device keeps it in the snapshot it
-     * boots from (spec section 12.1). The dialog covers every window, so the
+     * boots from (spec section 10). The dialog covers every window, so the
      * app would never show. Pressing Wait closes it and lets that process go
-     * on; a dialog about this app fails the test instead.
+     * on; a dialog about this app, or one whose title cannot be read, fails
+     * the test instead.
      */
     private fun UiAutomatorTestScope.letTheSystemGoOn() {
         val wait = device.findObject(By.res(SYSTEM, "aerr_wait")) ?: return
         val title = device.findObject(By.res(SYSTEM, "alertTitle"))?.text.orEmpty()
-        check(LABEL !in title) { "the app is not responding: $title" }
+        check(title.isNotEmpty() && LABEL !in title) { "not a dialog to press Wait on: '$title'" }
         wait.click()
         check(device.wait(Until.gone(By.res(SYSTEM, "aerr_wait")), TIMEOUT_MS)) { "the dialog '$title' stayed open" }
     }

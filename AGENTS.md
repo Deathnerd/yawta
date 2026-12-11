@@ -21,6 +21,6 @@ Native Android companion for a weekly workout plan: today's session, set trackin
 
 ## The gate
 
-`mise run check` runs eight steps in this order: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`; `mise run check -- <step>` runs one. `e2e` needs a device that the repository's `adb` lists, or hardware virtualization for the Gradle managed device it boots otherwise (KVM on Linux, the Windows Hypervisor Platform on Windows); with neither it fails, it never skips. See `CLAUDE.md` (Commands, Gotchas) for the rest.
+`mise run check` runs eight steps in this order: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch`; `mise run check -- <step>` runs one. `e2e` boots a Gradle managed device, which needs hardware virtualization (KVM on Linux, the Windows Hypervisor Platform on Windows); it uses a device that the repository's `adb` lists instead only when that device is an emulator without the app installed or `E2E_DEVICE_SERIAL` names its serial, because the run removes the app and its data afterwards. With no usable device and no virtualization it fails, it never skips, and it fails when no test ran. See `CLAUDE.md` (Commands, Gotchas) for the rest.
 
 Keep this AGENTS.md and `CLAUDE.md` in sync.

@@ -25,7 +25,9 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       # The job never pushes; third-party code runs in it, so the token is
-      # not left in the checkout's git config.
+      # not left in the checkout's git config. That does not keep it from
+      # the gate: the mise action below exports the read-only job token
+      # (`permissions` above) to every later step as MISE_GITHUB_TOKEN.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

@@ -35,7 +35,7 @@ Changed:
 - `TESTING.md`, `CLAUDE.md`, `README.md`, `AGENTS.md`, `CHANGELOG.md`.
 - `docs/superpowers/specs/2026-12-04-yawta-design.md` -- callouts in sections 7, 10, 11, 12.1, R-15, and the X-7 row.
 
-Not touched: `GOAL.md`, `docs/progress.md` (the lead's), `docs/architecture/` (no structural change: the test APK and the emulator are build and test tooling, not components of the system), `.gitignore` (the managed device lives in `.android-user/avd/gradle-managed/`, already ignored with `.android-user/`; no other directory is written inside the repository).
+Not touched by the implementation: `GOAL.md` and `docs/progress.md` (the lead's; the lead's premise commit `1a8fce4` on this branch changed both before the implementation started), `docs/architecture/` (no structural change: the test APK and the emulator are build and test tooling, not components of the system), `.gitignore` (the managed device lives in `.android-user/avd/gradle-managed/`, already ignored with `.android-user/`; no other directory is written inside the repository).
 
 ## Tests by taxonomy tag
 
