@@ -7,7 +7,7 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 ## How this repo runs
 
 - This repo runs on the `/goal` treadmill (agent-ops `agency` plugin, enabled by `.claude/settings.json`). The planning session ran on 2026-12-09; Phase 1 (the app skeleton and the seven-step gate) shipped the same day. Every phase is `/goal complete everything in @GOAL.md` in a fresh context: it ships one phase and retargets the file.
-- `<gate-steps>` (in `TESTING.md`) is filled by Phase 2, once it is true. It is the only template placeholder left.
+- Phase 2 made the gate eight steps: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch` (`TESTING.md` names them; no template placeholder is left). `e2e` runs the instrumented tests on a device the repository's `adb` lists, or else on the Gradle managed device `api37`, which needs hardware virtualization (KVM on Linux, the Windows Hypervisor Platform on Windows); with neither it fails, it never skips. CI runs the same managed device.
 
 ## Read-first
 
@@ -65,8 +65,10 @@ The architecture is modelled as code in `docs/architecture/*.c4` and is part of 
 
 ```bash
 mise install                          # pinned toolchain
-mise run sdk -- --accept-licenses     # pinned Android SDK into .android-sdk/ (a no-op once installed)
-mise run check                        # the gate: fmt lint banned test cover build arch; fails on a dirty tree
+mise run sdk -- --accept-licenses     # pinned Android SDK, emulator and system image included, into .android-sdk/ (a no-op once installed)
+mise run check                        # the gate: fmt lint banned test cover build e2e arch; fails on a dirty tree
+mise run check -- e2e                 # instrumented tests: on a device adb lists, else on the managed device api37
+mise run gradle -- cleanManagedDevices  # delete the managed device; the next e2e run makes it and its boot snapshot again
 mise run check -- <step>              # one gate step
 mise run gradle -- <tasks>            # any other Gradle task, e.g. ktlintFormat
 mise run arch:dev                     # live diagram browser at http://localhost:5173
@@ -109,6 +111,13 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - The Compose compiler stamps every class in `app`, `domain` included, with `@androidx.compose.runtime.internal.StabilityInferred`. The domain import rule ignores exactly that annotation; any other `android/` or `androidx/` name in a domain class file is a real dependency.
 - androidx.core declares and requests `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, and the merged manifest keeps it: the app declares and holds it itself, it is signature-level, grants nothing, and is not shown to the user. Removing it would make `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` in any library crash on API 26 to 32, which no gate step can see. The manifest check (`checkManifestPermissions`) allows exactly that one declaration, at `signature` level, and its request, on top of the spec section 7 table.
 - The manifest check also fails on any exported component other than `MainActivity` and on any other `<permission>` declaration. androidx.profileinstaller (through Compose) adds an exported receiver, `ProfileInstallReceiver`, guarded by `DUMP`; `RemoveManifestComponents` in `app/build.gradle.kts` deletes it from each variant's merged manifest and fails if it is no longer there. It is not a `tools:node="remove"` entry because the unit-test manifest merge never sees library manifests and then warns "tagged ... to remove other declarations but no other declaration present". First-launch profile installation still runs through the not-exported `androidx.startup` provider; only adb-driven profile and benchmark commands stop working. A new library component that is exported turns the `build` step red: remove it the same way, or record why it must stay in spec section 7.
+- `e2e` calls the repository's `adb` and emulator by path (`.android-sdk/platform-tools`, `.android-sdk/emulator`), never the ones on `PATH`: a user-profile SDK's `platform-tools` is often on `PATH` and its adb server may already be running; both adb 36 and 37 speak protocol 41, so they share it. A device listed by `adb devices` (a phone, or an emulator you started) takes `e2e` to `connectedDebugAndroidTest` instead of the managed device.
+- The managed device `api37` lives in `.android-user/avd/gradle-managed/` (gitignored, about 4.4 GB with its boot snapshot). The first `e2e` run creates it and boots it once to make the snapshot (`api37Setup`, a few minutes); later runs load the snapshot read-only. The plugin takes the snapshot 5 seconds after boot completes and that wait is not configurable, so a slow first boot can save a "System UI isn't responding" dialog into it (the snapshot's `screenshot.png` may still show "Phone is starting..."). Every run then starts with that dialog over every window; `ColdStartTest` presses Wait on it before it starts the app. A new end-to-end test that drives the screen does the same, or `mise run gradle -- cleanManagedDevices` makes a new snapshot.
+- UiAutomator's `startApp` fails with `SocketException: socket failed: EPERM`: it starts activities through a local shell-server socket, the instrumentation runs in the app's process, and the app has no `INTERNET` permission (spec C-2). Start the app with its launcher intent through `instrumentation.targetContext` instead.
+- Compose's non-`v2` test rules (`createComposeRule`, `createEmptyComposeRule`, ...) are deprecated, so with warnings as errors use the ones in `androidx.compose.ui.test.junit4.v2`.
+- Git Bash rewrites device paths such as `/sdcard/x` in `adb shell` arguments into Windows paths. Set `MSYS_NO_PATHCONV=1` for hand-run adb commands.
+- `api37Setup` prints "The device "api37" does not specify a "testedAbi"" although `app/build.gradle.kts` sets `testedAbi = "x86_64"`: AGP 9.5.3 never passes the DSL value to its setup task. It is a plugin log line, fails nothing, and cannot be configured away; check it again when the plugin is bumped.
+- The managed device test task prints JDK 25 `sun.misc.Unsafe` warnings from the protobuf library the Android test runner (UTP) uses. Like the ktlint and detekt ones, they come from a tool's internals, fail nothing, and stay visible.
 
 ## If you break something
 

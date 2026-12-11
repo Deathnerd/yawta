@@ -134,7 +134,9 @@ android {
                     pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES
                     // The ABI the tests run as. The plugin defaults to x86_64
                     // and warns that AGP 10 defaults to arm64-v8a, which this
-                    // image cannot translate.
+                    // image cannot translate. `api37Setup` prints that warning
+                    // even so: AGP 9.5.3 never passes this value to its setup
+                    // task (spec section 10).
                     testedAbi = "x86_64"
                 }
             }

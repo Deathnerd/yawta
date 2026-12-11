@@ -21,7 +21,8 @@ The architecture is modelled as code with [LikeC4](https://likec4.dev) in `docs/
 ## Contributing
 
 - Toolchain via [mise](https://mise.jdx.dev/): `mise install`. Kotlin and Jetpack Compose on a mise-pinned JDK; Gradle through the committed wrapper, invoked only from mise tasks and `scripts/check.sh` (`mise run gradle -- <tasks>` for anything outside the gate); Android SDK through `mise run sdk`.
-- The gate: `mise run check`. See `TESTING.md` for the testing rules.
+- The gate: `mise run check`, eight steps in this order: `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch` (`mise run check -- <step>` runs one). See `TESTING.md` for the testing rules.
+- `e2e` runs the instrumented tests on a device `adb` lists (from the repository's SDK), or else on an API 37 emulator that Gradle creates, boots, and shuts down (a Gradle managed device). The emulator needs hardware virtualization: KVM on Linux, the Windows Hypervisor Platform on Windows. With neither a device nor virtualization the step fails; it does not skip. The first emulator run takes a few minutes longer while Gradle creates the device and its boot snapshot under `.android-user/` (gitignored).
 - Commits: [Conventional Commits](https://www.conventionalcommits.org/), imperative mood, scoped.
 - If you use Claude Code, install the [agent-ops marketplace](https://github.com/InfiniteRoomLabs/agent-ops) -- it provides the changelog guard that keeps `CHANGELOG.md` honest and the `/new-goal-loop` skill this repo is built with.
 - `scripts/redaction-check.sh` (a pre-commit hygiene check) is optional for outside contributors; it no-ops when `REDACTION_TERMS_RESOLVER` is not set.
