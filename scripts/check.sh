@@ -193,6 +193,10 @@ sdk_dir() {
 # boots from the repository's SDK and shuts down afterwards. With no device
 # and no hardware virtualization the step fails and says what is missing; it
 # never skips.
+#
+# Both test tasks get --rerun: Gradle would otherwise skip them as up-to-date
+# whenever the APKs and the device definition are unchanged, but a device
+# test's result also depends on the device, so every gate run runs them.
 run_e2e() {
   echo "== e2e =="
   local sdk devices accel
@@ -209,7 +213,7 @@ run_e2e() {
   devices=$("$sdk/platform-tools/adb" devices | tr -d '\r' | awk 'NR > 1 && $2 == "device" { print $1 }')
   if [ -n "$devices" ]; then
     echo "e2e: on the device(s) adb lists: $(printf '%s ' $devices)"
-    gradle :app:connectedDebugAndroidTest
+    gradle :app:connectedDebugAndroidTest --rerun
     return
   fi
   if ! accel=$("$sdk/emulator/emulator" -accel-check 2>&1 | tr -d '\r'); then
@@ -219,7 +223,7 @@ run_e2e() {
     return 1
   fi
   echo "e2e: adb lists no device; Gradle starts the managed device api37 ($(printf '%s\n' "$accel" | grep -iE 'usable|installed' | head -n 1))"
-  gradle :app:api37DebugAndroidTest
+  gradle :app:api37DebugAndroidTest --rerun
 }
 
 run_arch() {
