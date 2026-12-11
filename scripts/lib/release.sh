@@ -4,7 +4,9 @@
 
 # The Build Tools whose apksigner verifies a signed APK. scripts/android-sdk.sh
 # installs them and checks lib/apksigner.jar against its pinned SHA-256 on every
-# run; app/build.gradle.kts names the same version.
+# run; app/build.gradle.kts names the same version. No gate step reads this
+# line, so a Build Tools bump that misses it fails only the release build
+# (CLAUDE.md, Gotchas).
 release_build_tools_version=37.0.0
 
 # release_version <tag>: checks that <tag> is a release tag and sets
@@ -28,20 +30,6 @@ release_version() {
   fi
   release_version_name="$major.$minor.$patch"
   release_version_code="$code"
-}
-
-# release_newer <a> <b>: succeeds when version <a> (major.minor.patch) is
-# greater than version <b>.
-release_newer() {
-  local -a a b
-  IFS=. read -r -a a <<<"$1"
-  IFS=. read -r -a b <<<"$2"
-  local i
-  for i in 0 1 2; do
-    if [ "${a[i]}" -gt "${b[i]}" ]; then return 0; fi
-    if [ "${a[i]}" -lt "${b[i]}" ]; then return 1; fi
-  done
-  return 1
 }
 
 # changelog_section <version> <file> [<name>]: prints the body of the section

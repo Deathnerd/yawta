@@ -6,9 +6,11 @@
 # not, so a second run changes nothing. The settings: merge commits are the
 # only merge method, and a pull request's branch is deleted when it is merged.
 #
-# Needs a gh login with admin rights on the repository. --dry-run reads the
+# Needs a gh login with admin rights on the repository. It applies the files
+# of the commit it prints, and refuses a working tree that differs from that
+# commit, so what is applied is what a reviewer can read. --dry-run reads the
 # current state (needs read access only), prints what would change, and
-# changes nothing.
+# changes nothing; it also runs on a dirty tree, and says so.
 #USAGE flag "--dry-run" help="Print the current state and what would change; change nothing"
 #USAGE flag "--repo <repo>" default="InfiniteRoomLabs/yawta" help="The repository, owner/name"
 
@@ -30,7 +32,9 @@ fail() {
 # node (a mise tool) reads the JSON: the ruleset's name, and a comparison of
 # the fields the file sets with what the API returns. Keys the file does not
 # set (defaults the API adds, such as an empty required_reviewers) are left out
-# of the comparison, so an unchanged ruleset reads as the same.
+# of the comparison, and both lists of rules are sorted by type first (the API
+# need not return them in the file's order), so an unchanged ruleset reads as
+# the same.
 ruleset_name() {
   node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).name)' "$1"
 }
@@ -44,9 +48,12 @@ compare_ruleset() {
       : isObject(w) && isObject(h) ? Object.fromEntries(Object.keys(w).filter((k) => k in h).map((k) => [k, project(h[k], w[k])])) : h;
     const canon = (v) => Array.isArray(v) ? v.map(canon)
       : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
+    const typeOf = (x) => String(x && x.type);
+    const byType = (v) => Array.isArray(v) ? [...v].sort((a, b) => typeOf(a).localeCompare(typeOf(b))) : v;
     let same = true;
     for (const k of ["name", "target", "enforcement", "bypass_actors", "conditions", "rules"]) {
-      const now = JSON.stringify(canon(project(have[k], want[k]))), file = JSON.stringify(canon(want[k]));
+      const h = k === "rules" ? byType(have[k]) : have[k], w = k === "rules" ? byType(want[k]) : want[k];
+      const now = JSON.stringify(canon(project(h, w))), file = JSON.stringify(canon(w));
       if (now !== file) {
         same = false;
         console.log(`    ${k} now:  ${now}`);
@@ -61,6 +68,15 @@ files=(.github/rulesets/*.json)
 [ -e "${files[0]}" ] || fail "no ruleset files in .github/rulesets"
 
 echo "rulesets: repository $repo$([ "$dry_run" = true ] && echo ', dry run: nothing is changed')"
+commit=$(git rev-parse HEAD)
+branch=$(git rev-parse --abbrev-ref HEAD)
+if [ -n "$(git status --porcelain)" ]; then
+  [ "$dry_run" = true ] ||
+    fail "the working tree differs from commit $commit ($branch); commit or remove the changes, so the rulesets applied are the ones in a commit"
+  echo "rulesets: the files in the working tree, which differs from commit $commit ($branch); an apply refuses that"
+else
+  echo "rulesets: the files of commit $commit ($branch)"
+fi
 for file in "${files[@]}"; do
   base=$(basename "$file" .json)
   name=$(ruleset_name "$file") || fail "$file is not valid JSON"

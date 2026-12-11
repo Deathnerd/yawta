@@ -6,7 +6,10 @@
 #   2. the tag exists here and its commit is an ancestor of the main branch;
 #   3. the version is greater than the version of every existing release;
 #   4. CHANGELOG.md, as committed in the tagged commit, has exactly one
-#      non-empty section for this version.
+#      non-empty section for this version;
+#   5. that CHANGELOG.md has no entry under [Unreleased] (at most one such
+#      heading, with nothing under it): an entry there would be left out of
+#      this release's notes for good, since a tag never moves (spec R-12).
 # On success it prints, in the key=value form a GitHub Actions step appends
 # to $GITHUB_OUTPUT:
 #   version_name=<major>.<minor>.<patch>
@@ -55,9 +58,10 @@ while IFS= read -r existing; do
   existing="${existing%$'\r'}"
   [ -n "$existing" ] || continue
   count=$((count + 1))
-  existing_name=$(release_version "$existing" 2>/dev/null && echo "$release_version_name") ||
+  # The version code orders exactly as the version does (spec K-12).
+  existing_code=$(release_version "$existing" 2>/dev/null && echo "$release_version_code") ||
     fail "the existing release $existing is not tagged v<major>.<minor>.<patch>, so it cannot be ordered against $tag"
-  release_newer "$release_version_name" "$existing_name" || fail "$tag is not greater than the existing release $existing"
+  [ "$release_version_code" -gt "$existing_code" ] || fail "$tag is not greater than the existing release $existing"
 done <<<"$releases"
 echo "release-guard: $tag is greater than every existing release ($count)" >&2
 
@@ -68,6 +72,15 @@ git show "$commit:CHANGELOG.md" >"$changelog" || fail "the commit of $tag has no
 changelog_section "$release_version_name" "$changelog" "CHANGELOG.md at $tag" >/dev/null ||
   fail "CHANGELOG.md in the commit of $tag has no usable [$release_version_name] section"
 echo "release-guard: CHANGELOG.md has a section for $release_version_name" >&2
+
+# 5. Nothing is left under [Unreleased]. With exactly one such heading,
+# changelog_section fails only when the section is empty.
+unreleased=$(tr -d '\r' <"$changelog" | grep -cx '## \[Unreleased\]' || true)
+[ "$unreleased" -le 1 ] || fail "CHANGELOG.md at $tag has $unreleased [Unreleased] sections; it may have one"
+if [ "$unreleased" -eq 1 ] && changelog_section Unreleased "$changelog" "CHANGELOG.md at $tag" >/dev/null 2>&1; then
+  fail "the [Unreleased] section of CHANGELOG.md at $tag is not empty; its entries would be missing from the $release_version_name release notes, so move them under [$release_version_name] before tagging"
+fi
+echo "release-guard: CHANGELOG.md has no entry under [Unreleased]" >&2
 
 echo "version_name=$release_version_name"
 echo "version_code=$release_version_code"

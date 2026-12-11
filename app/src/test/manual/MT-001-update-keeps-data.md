@@ -16,7 +16,7 @@ Expect: exit 0, and `build/mt-001/` holds exactly `yawta-<current>.apk` and `yaw
 Record: nothing
 
 ### 2. Check the APK against its checksum file
-Do (Bash): `cd build/mt-001 && sha256sum --check --strict yawta-<current>.apk.sha256`
+Do (Bash): `(cd build/mt-001 && sha256sum --check --strict yawta-<current>.apk.sha256)` (the parentheses keep the shell in the repository root for step 3)
 Expect: exit 0 and exactly one line, `yawta-<current>.apk: OK`; anything else -> FAIL.
 Record: `checksum=ok`
 

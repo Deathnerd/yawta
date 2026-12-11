@@ -38,16 +38,24 @@ body_jq='(.protection_rules // []) as $rules
       | {prevent_self_review, reviewers: [.reviewers[] | {type, id: .reviewer.id}]}] | first // {})'
 
 # "<id> <type> <name>" per deployment policy; none while custom policies are off.
+# Returns non-zero when either read fails, and every caller stops then: a failed
+# read must never pass for "no policy" (a policy would be added twice and
+# another one left in place). It runs in a command substitution, where bash
+# does not apply `set -e`, hence the explicit returns.
 policies() {
-  if [ "$(gh api "$api" --jq '.deployment_branch_policy.custom_branch_policies // false')" = true ]; then
-    gh api --paginate "$api/deployment-branch-policies" --jq '.branch_policies[] | "\(.id) \(.type) \(.name)"' | tr -d '\r'
+  local custom
+  custom=$(gh api "$api" --jq '.deployment_branch_policy.custom_branch_policies // false') || return 1
+  if [ "$custom" = true ]; then
+    gh api --paginate "$api/deployment-branch-policies" --jq '.branch_policies[] | "\(.id) \(.type) \(.name)"' | tr -d '\r' || return 1
   fi
 }
 
 state() {
-  echo "  environment: $(gh api "$api" --jq '{name, deployment_branch_policy, protection_rules: [.protection_rules[]? | .type]}')"
-  local list
-  list=$(policies)
+  local environment_now list
+  environment_now=$(gh api "$api" --jq '{name, deployment_branch_policy, protection_rules: [.protection_rules[]? | .type]}') ||
+    fail "cannot read the environment '$environment'"
+  echo "  environment: $environment_now"
+  list=$(policies) || fail "cannot read the deployment policies of '$environment'"
   if [ -z "$list" ]; then
     echo "  deployment policies: none"
   else
@@ -65,7 +73,7 @@ body=$(gh api "$api" --jq "$body_jq")
 echo "PUT $api with $body"
 [ "$dry_run" = true ] || gh api --method PUT "$api" --input - <<<"$body" >/dev/null
 
-existing=$(policies)
+existing=$(policies) || fail "cannot read the deployment policies of '$environment'"
 if grep -qxE "[0-9]+ $policy_type v\\*" <<<"$existing"; then
   echo "keep the $policy_type policy '$policy_name'"
 else

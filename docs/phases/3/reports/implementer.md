@@ -221,3 +221,54 @@ If the release fails, `docs/release.md` ("When a release fails") applies: never 
 - Gradle: the Gradle 9.9.3 daemon on the mise JDK that ran this phase's builds (pid 44284) is stopped by its process id after this report's commit; no Kotlin compile daemon was running.
 - The `adb` server (pid 39460) predates this work and was left running.
 - Scratch under `build/` (logs, the fake `gh`, sample changelogs, the throwaway-signed and tampered APKs) is gitignored; the throwaway keystore and its password were deleted right after use, and the scratch clone used for the guard tests was untrusted in mise and deleted.
+
+## Fix round
+
+One commit, `fix(release-and-enforcement): apply the review-gate findings`, on top of `450de65`, by a fresh implementer with the lead's triage and the QA report as the authority. A commit cannot name its own hash or the CI runs that follow it; those, and the gate run on the final commit, are in the hand-back to the lead. Numbers are each report's own.
+
+### Applied
+
+| Item | What changed |
+|---|---|
+| QA 3 / security 7(c) | `--dependency-verification strict` on both Gradle command lines of `scripts/check.sh` (the `gradle()` function, so every step but `cover`, and the `cover` call) and on the one in `scripts/release-build.sh`. |
+| QA 4 / security 2, code review 11 (trap order) | `scripts/release-build.sh`: `export -n` of the four secrets right after the input check; the Gradle subshell exports the keystore path and the three inputs Gradle reads, and unsets `YAWTA_CERT_SHA256`; `remove_keystore` runs as soon as Gradle returns. The trap is set before the directory is made, with `keystore_dir` empty until the script has made it (so a pre-existing `--keystore-dir` is still refused and never removed), returns quietly when the directory is gone (one removal line on success), and clears itself before failing so a stuck directory is not retried twice. The absolute path of `--keystore-dir` goes through a separate variable, so a failed `cd` no longer leaves an empty directory behind. |
+| QA 2 / code review 2 | Fifth guard condition in `scripts/release-guard.sh`: refuse when `CHANGELOG.md` at the tagged commit has an entry under `[Unreleased]`; more than one `[Unreleased]` heading is refused too (it cannot be told empty), none is accepted. Documented in the script header, spec 12.3 callout of 2026-12-11, `docs/release.md` (tag rules and "Cutting a release" step 1), the `release:guard` task description, the `release.yml` comment, and `CLAUDE.md` Shipping. |
+| QA 9 / simplification 1 | `release_newer` deleted from `scripts/lib/release.sh`; the guard compares version codes. |
+| QA 6 | `scripts/release-environment.sh`: `policies()` returns non-zero when either read fails (it runs in a command substitution, where bash drops `set -e`), and every caller stops with `cannot read the deployment policies of 'release'`; the environment read in `state()` stops too. |
+| QA 7 | `scripts/rulesets.sh` sorts both rule lists by `type` before comparing. |
+| Security 12 | `scripts/rulesets.sh` prints the commit and branch whose files it applies and refuses a dirty tree for an apply; a dry run still runs on a dirty tree and says so. |
+| Security 1 / QA 8 | `.github/rulesets/tag-creation.json` with exactly the security lane's JSON; `tags.json` untouched. Spec 12.2 callout of 2026-12-11 (role id 5 INFERRED until applied; `current_user_can_bypass` must read `always`; the `OrganizationAdmin` fallback), `docs/release.md`, `CLAUDE.md` Shipping, changelog. Spec section 3 untouched. |
+| QA 1 / code review 1 | Subshell form of the checksum step in `docs/release.md` and MT-001 step 2; `docs/release.md` also says `mise run` echoes the expected digest. |
+| QA 5 + security 11 | `docs/release.md` "Local signed builds": the signing variables are set for `mise run release:build` only; where the alias stays (`.gradle/` execution history after every signed build; the single-use daemon log after a failed one). |
+| Code review 4 | `TESTING.md`: who runs MT-001 and when, that an unrun or older `.results` line does not stop a tag before Phase 10, and what a `result=FAIL` line requires; "a FAIL refuses the tag" now applies to manual tests that can run before publication. |
+| Code review 7 | `docs/release.md`: delete a local, unpushed tag after a failed guard (the never-delete rule is about pushed tags); re-running `publish` works for seven days; the four inputs go only to `release:build`; a reader without repository access cannot check the signer. |
+| Code review 11 | Spec 13.1 and 13.2 callouts: Phase 3 does not park for the signing key. |
+| Simplification 2 | `CLAUDE.md` Build Tools gotcha names the four places; a comment in `scripts/lib/release.sh` says the gate does not read its line. |
+| Security 5, 6, 8 (last bullet) | `CLAUDE.md` Shipping: what a green `check` proves and what to read before merging. `CLAUDE.md` dependency-metadata gotcha: take the artifact only from a maintainer's branch; the mechanical review. `docs/release.md`: a hand-made release not tagged `vX.Y.Z` makes every later guard fail. |
+| QA 11 | `CLAUDE.md` Gotchas: no clone, copy, or worktree inside the repository while the gate runs; the `.worktrees/` convention line points at it. |
+| Code review 3 | `[0.1.0]` lead-in (what 0.1.0 is); stale lines corrected ("Draft ... nothing locked", "Phase 1 live", "unsigned without them", "placeholders stay until Phase 1", the seven-step list, the blank line inside `### Added`); a `### Changed` line for this phase's docs and spec callouts; the release-script, verification, and ruleset lines updated for this round. Every line under `[0.1.0]`; `mise run changelog:section -- Unreleased` fails with `is empty`. |
+
+### Declined
+
+- QA 10 (`:app:connectedDebugAndroidTest` in the `--with-device` branch of `scripts/dependency-metadata.sh`): the edit itself is one line and leaves the default path alone, but that task runs on every device `adb` lists and removes the app and its data when it ends; `scripts/check.sh` takes a listed device only when `E2E_DEVICE_SERIAL` names it or it is an emulator without the app. Added on its own line it would bypass that rule (a phone holding the owner's data included), and with nothing listed it fails. Doing it safely needs the gate's device selection, which is more than one line. Left as is.
+
+### Verification
+
+- `release:guard` (local tags and synthetic commits, no clone; `--releases <file>`), 15 cases: default `--main` refuses (not on `origin/main`); no releases, `v0.0.9` + `v0.0.10`, `v0.0.999` + a CRLF line pass; `v0.1.0`, `v0.2.0`, `v0.10.0`, `v1.0.0` refuse with "not greater"; `nightly` refuses with "cannot be ordered"; `v0.1.1` refuses with no section; `--main nosuchref` refuses. New: a commit whose `[Unreleased]` holds one `### Fixed` entry refuses (`the [Unreleased] section of CHANGELOG.md at v0.1.0 is not empty; ...`, exit 1); two `[Unreleased]` headings refuse; no `[Unreleased]` heading passes; a heading with only `### Added` under it passes. Every pass prints `CHANGELOG.md has no entry under [Unreleased]`.
+- Fake `gh` (canned answers, every call logged, nothing sent): `mise run rulesets` on a dirty tree refuses with 0 `gh` calls; the dry run against a canned state whose `tags` and `main` rules are in another order prints `the same as the file` for all three rulesets; `release:environment` healthy keeps `v*` and deletes the branch policy; a failed custom-policy read before any write stops with no write; QA's case (the read after the PUT fails) stops after the PUT with exit 1 and no POST; a failed policy list stops.
+- Real repository, read-only: `mise run rulesets -- --dry-run` prints `ruleset tag-creation: create from .github/rulesets/tag-creation.json (no ruleset has that name)` between `main` and `tags`, exit 0; `mise run release:environment -- --dry-run` prints the same lines as before this round.
+- `release:build` with a throwaway PKCS12 key under `build/` (deleted afterwards), with a temporary probe before the `aapt2` call (the file marked `assume-unchanged` for the run, then reverted): `--keystore-dir` relative path, BUILD SUCCESSFUL in 1 m 32 s with strict verification, `removed the keystore directory` once, probe `exported YAWTA_KEY* variables: 0; keystore file on disk: no`, `versionCode='1000' versionName='0.1.0'`, one v2 signer, certificate match; then `(cd <dir> && sha256sum --check --strict ...)` OK and `mise run release:verify` from the root passes in the same shell. Wrong password (default temporary directory): BUILD FAILED, `the Gradle build failed`, one removal line, no output, exit 1, no keystore left in any temporary directory. An existing `--keystore-dir` is refused and its contents are untouched; a missing input is refused before anything is written. No password in any log.
+- `jactionlint` prints nothing; `usage lint` reports no issues for all 13 scripts; modes unchanged (100755, and 100644 for `scripts/lib/release.sh`); the three ruleset files parse; no non-ASCII character in an added line; `mise run changelog:section -- 0.1.0` prints the notes and `-- Unreleased` fails with `is empty`; `mise run redact` ends `redaction-check: clean`.
+- Gate on the preliminary commit of this round, which differs from the final one only by this section: clean tree, exit 0 in 159 s, all eight steps, `check.sh: all OK`; unit tests 4 (`DomainImportRuleTest` 3, `MainActivityTest` 1), none skipped; `application line coverage: 90%`; `e2e` on the managed device `api37`, `tests="1" failures="0" errors="0" skipped="0"`; no "Dependency verification failed" and no new deprecation with the strict flag.
+
+### Ship list changes (for the list above)
+
+- Step 4: `mise run rulesets` runs from the clean phase branch and first prints `rulesets: the files of commit <sha> (phase-3/release-and-enforcement)`; it prints a third `created:` line, `tag-creation`, `1 rules`, between `main` and `tags`, and `rulesets now:` lists three rulesets.
+- After step 4, before any tag: `gh api repos/InfiniteRoomLabs/yawta/rulesets/<id of tag-creation> --jq .current_user_can_bypass` prints `always`; if not, the `OrganizationAdmin` fallback in `docs/release.md`.
+- Step 5: `the same as the file` for all three rulesets.
+- Step 9: the guard also prints `CHANGELOG.md has no entry under [Unreleased]`; before it, `mise run changelog:section -- Unreleased` fails with `is empty`.
+- Step 10: the tag push goes through the `tag-creation` bypass; a notice that a rule was bypassed is expected.
+
+### Left behind
+
+- `build/fixround/` (gitignored): logs without secret values, the fake `gh`, canned ruleset answers. The throwaway alias, never a real value and no password, is still in `.gradle/9.9.3/executionHistory/executionHistory.bin`; the single-use daemon log of the wrong-password build was deleted. The synthetic guard-test commits are unreachable objects (no ref names them); every local tag was deleted.

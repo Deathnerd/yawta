@@ -10,11 +10,13 @@ step="${usage_step:-all}"
 # The gate (spec section 10). Every step is also runnable alone:
 # `mise run check -- <step>`. Gradle runs only through the committed wrapper.
 
-# --warning-mode=fail on the command line outranks any gradle.properties, the
-# one in the Gradle user home included, so no machine can relax it. Only the
-# `cover` step passes another mode (see run_cover).
+# --warning-mode=fail and --dependency-verification strict on the command line
+# outrank any gradle.properties, the one in the Gradle user home included, so
+# no machine can relax them (a `lenient` verification mode there would turn a
+# changed checksum into a log line). Only the `cover` step passes another
+# warning mode (see run_cover); every Gradle call passes strict verification.
 gradle() {
-  ./gradlew --console=plain --warning-mode=fail "$@" || {
+  ./gradlew --console=plain --warning-mode=fail --dependency-verification strict "$@" || {
     local status=$?
     forget_configuration
     return "$status"
@@ -165,7 +167,7 @@ run_cover() {
   # still fails the step below. The output goes to a file, not a pipe: a
   # Gradle daemon started here would hold a pipe open and hang the gate.
   # --continue: check both floors and write the reports even when one fails.
-  ./gradlew --console=plain --warning-mode=all -Pyawta.coverage=true --continue \
+  ./gradlew --console=plain --warning-mode=all --dependency-verification strict -Pyawta.coverage=true --continue \
     :app:koverVerifyDebug :app:koverVerifyDomain \
     :app:koverLogDebug :app:koverLogDomain \
     :app:koverXmlReportDebug :app:koverHtmlReportDebug :app:koverHtmlReportDomain \

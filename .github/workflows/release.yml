@@ -31,9 +31,9 @@ defaults:
 
 jobs:
   # The tag is a release tag, its commit is on main, its version is newer
-  # than every existing release, and CHANGELOG.md has its section
-  # (scripts/release-guard.sh). Also takes the release notes from that
-  # section, so the publish job needs no checkout.
+  # than every existing release, CHANGELOG.md has its section, and nothing is
+  # left under [Unreleased] (scripts/release-guard.sh). Also takes the release
+  # notes from that section, so the publish job needs no checkout.
   guard:
     name: guard
     runs-on: ubuntu-latest

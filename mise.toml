@@ -60,7 +60,7 @@ description = "Print the version name and version code a release tag gives: `mis
 run = "scripts/release-version.sh"
 
 [tasks."release:guard"]
-description = "The release guard: tag format, on main, newer than every release, changelog section; prints version_name, version_code, commit"
+description = "The release guard: tag format, on main, newer than every release, changelog section, nothing under [Unreleased]; prints version_name, version_code, commit"
 run = "scripts/release-guard.sh"
 
 [tasks."release:build"]
@@ -76,7 +76,7 @@ description = "Restrict the release environment to v* tags through gh api (admin
 run = "scripts/release-environment.sh"
 
 [tasks.rulesets]
-description = "Apply .github/rulesets/*.json and the merge settings through gh api (admin); `-- --dry-run` changes nothing"
+description = "Apply .github/rulesets/*.json from a clean tree and the merge settings through gh api (admin); `-- --dry-run` changes nothing"
 run = "scripts/rulesets.sh"
 
 [tasks."arch:validate"]
