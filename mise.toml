@@ -71,6 +71,14 @@ run = "scripts/release-build.sh"
 description = "Verify an APK's signature and compare its certificate SHA-256: `mise run release:verify -- <apk> --expected <digest>`"
 run = "scripts/release-verify.sh"
 
+[tasks."release:environment"]
+description = "Restrict the release environment to v* tags through gh api (admin); `-- --dry-run` changes nothing"
+run = "scripts/release-environment.sh"
+
+[tasks.rulesets]
+description = "Apply .github/rulesets/*.json and the merge settings through gh api (admin); `-- --dry-run` changes nothing"
+run = "scripts/rulesets.sh"
+
 [tasks."arch:validate"]
 description = "Validate the LikeC4 model (syntax + layout drift)"
 run = "pnpm dlx --config.enable-global-virtual-store=false -y likec4@$LIKEC4_VERSION validate"
