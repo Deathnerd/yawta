@@ -29,7 +29,7 @@ Cut from `InfiniteRoomLabs/template-repo`. This file is the living rulebook: whe
 - **Four-lane review gate before every merge:** code review, simplification, security (parallel, read-only), then QA (the only lane that runs `mise run check`). Work orders in `docs/phases/_templates/`; reports to `docs/phases/<n>/reports/<lane>.md` and as the agent's final text. Commit the three read-only reports before QA starts (the gate fails on a dirty tree), and have QA run every disputed claim and cheap proposed fix. Triage, ONE fix commit, re-gate, merge.
 - **Model rules (non-negotiable):** pass `model:` explicitly on every dispatch; reviewers one tier above the implementer (sonnet -> opus, opus -> fable); haiku only for read-only sweeps that cannot hit a permission prompt. Check an agent's `tools:` before writing its prompt; `general-purpose` has everything.
 - **Clean up agents** with `TaskStop` once they are no longer needed: review lanes after triage, implementers after their merge, QA after its verdict is acted on.
-- **Shipping:** Phases 1 and 2 merge into `main` locally with `--no-ff` and push. CI does not run on a plain branch push (only on pull requests and on `main`), so every phase branch gets one draft pull request early. From Phase 3 on `main` only takes pull requests: the lead pushes the phase branch, opens the pull request, waits for the `check` run, merges with `gh pr merge --merge`, and pushes the release tag (spec K-17, K-21). The changelog, `docs/progress.md`, and the `GOAL.md` retarget are committed on the phase branch before the merge.
+- **Shipping:** Phases 1 and 2 merge into `main` locally with `--no-ff` and push. CI does not run on a plain branch push (only on pull requests and on `main`), so every phase branch gets one draft pull request early. From Phase 3 on `main` only takes pull requests (rulesets in `.github/rulesets/`, applied with `mise run rulesets`): the lead pushes the phase branch, opens the pull request, waits for the `check` run, merges with `gh pr merge --merge`, and pushes the release tag `vX.Y.Z` on the merge commit, which starts `.github/workflows/release.yml` (spec K-17, K-21). The changelog (`[Unreleased]` renamed to `[X.Y.Z] - <date>` with a new empty `[Unreleased]`), `docs/progress.md`, and the `GOAL.md` retarget are committed on the phase branch before the merge. The runbook, including what to do when a release fails, is `docs/release.md`; a `v*` tag is never moved or deleted (spec R-12).
 - **Attended steps park, they do not poll:** the signing key (owner only, spec 12.5), the manual tests on the phone, and the final audit. Write the exact action under `## Blocked on user` in `GOAL.md`, commit, say so once, stop.
 - **Inferred vs confirmed:** facts about the platform are CONFIRMED / INFERRED / TODO (spec section 17). When reality disagrees with the spec, reality wins -- add a `> **STATE AS OF YYYY-MM-DD**` callout in the affected spec section in the same commit.
 - **Private data never enters this repo:** the owner's real plan, schedule, places, and health numbers are imported on the device only. Agents never need them and must not ask. Fixtures, screenshots, and test names use the sample plan.
@@ -53,6 +53,8 @@ The architecture is modelled as code in `docs/architecture/*.c4` and is part of 
 | Concern | Path |
 |---|---|
 | Gate, scripts, CI | `mise.toml`, `scripts/`, `.github/workflows/ci.yml` |
+| Releases, signing, rulesets | `docs/release.md`, `.github/workflows/release.yml`, `scripts/release-*.sh`, `scripts/lib/release.sh`, `.github/rulesets/`, `scripts/rulesets.sh` |
+| Manual tests | `app/src/test/manual/` (`MT-<nnn>-<slug>.md` beside its `.results`) |
 | Process | `GOAL.md`, `docs/progress.md`, `docs/phases/` (work orders in `_templates/`, reports in `<n>/reports/`) |
 | Design spec | `docs/superpowers/specs/2026-12-04-yawta-design.md` |
 | Plan format, sample plan, behaviour reference | `docs/reference/` |
@@ -77,6 +79,12 @@ mise run arch:validate                # LikeC4 syntax + layout-drift check
 mise run arch:fmt                     # format .c4 sources in place
 mise run arch:gen                     # regenerate committed Mermaid diagrams + README splice
 mise run redact                       # staged index; `mise run redact -- --range main..phase-1/foo` for a branch
+mise run changelog:section -- 0.1.0   # one version's CHANGELOG.md section (the release notes); fails when missing or empty
+mise run release:guard -- v0.1.0      # the release workflow's first check, on a local tag
+mise run release:verify -- <apk> --expected <digest>  # signature and certificate SHA-256 of an APK
+fnox exec -- mise run release:build -- v0.1.0         # signed release APK into build/release/ (owner only; docs/release.md)
+mise run rulesets -- --dry-run        # what applying .github/rulesets/ and the merge settings would change (admin to apply)
+mise run release:environment -- --dry-run  # the same for the release environment's v* tag policy
 fnox exec -- <cmd>                    # run with secrets injected
 usage lint scripts/check.sh           # validate a #USAGE spec
 ```
@@ -95,6 +103,10 @@ usage lint scripts/check.sh           # validate a #USAGE spec
 - The VS Code LikeC4 extension registers its own `likec4` MCP server, so you may see two. Both work; pick one.
 - On Windows, scripts under `scripts/` cannot be started directly: the `usage` shebang is not on the Git Bash path, and `mise exec -- scripts/x.sh` fails with "not a valid Win32 application". Run them as `mise run <task>`; a script without a mise task is a missing task.
 - A script created on Windows is committed without the executable bit (mode 100644), and on Linux `mise run <task>` then stops at once with exit code 126 ("Process completed with exit code 126" in CI). Run `git update-index --chmod=+x scripts/<name>.sh` before committing a new script; `git ls-files -s scripts/` shows 100755 for every script except the sourced `scripts/lib/release.sh`.
+- The workflows use the `cache-mode` key (a workflow and job key: `none` everywhere in `release.yml`, `read` for the job that calls `ci.yml`), which actionlint 1.7.12 rejects as unknown. Validate the workflows with jactionlint, jdx's fork that knows it: `mise exec jactionlint@2.7.1 shellcheck@0.12.0 -- jactionlint .github/workflows/*.yml` prints nothing when they are clean.
+- `release.yml` calls `ci.yml` through `workflow_call`, so `ci.yml` keeps that trigger, and its job there reports as `gate / check`; the ruleset requires the pull request's `check` from the GitHub Actions app (integration id 15368). Renaming the job means changing `.github/rulesets/main.json` and re-applying it (spec R-6).
+- With a wrong keystore password, the Android Gradle plugin's error names the key alias. In CI GitHub masks it, since the alias is a secret; a local signed build prints it, so do not paste that output anywhere public.
+- On Windows a failed signed build can leave the keystore file open for a moment, and `rm` fails with "Device or resource busy"; `scripts/release-build.sh` retries the removal for up to ten seconds and fails loudly if the directory is still there.
 - `mise run redact` exits 0 and prints "term list not configured" when `REDACTION_TERMS_RESOLVER` is unset. That is not a pass. Operators set it in a gitignored `mise.local.toml` `[env]` block, pointing at the agent-ops `scripts/resolve-redaction-terms.py`.
 - The arch staleness check compares the working tree with the index, not with HEAD. After `mise run arch:gen`, `git add` the regenerated files before running the gate.
 - The development machine has `core.autocrlf=true`; `.gitattributes` (`* text=auto eol=lf`) overrides it, so every text file is LF in the working tree too. A clone made before `.gitattributes` existed still holds CRLF files: refresh them once with `git ls-files -z | xargs -0 rm -f && git checkout -- .` on a clean tree. A file that `git status` lists as modified while `git diff` is empty has CRLF on disk; that is a line-ending problem, not a content change.
