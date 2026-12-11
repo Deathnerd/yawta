@@ -15,7 +15,9 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # About four times the slowest run seen with every cache empty (7 minutes,
+    # the managed device included; spec section 12.1).
+    timeout-minutes: 30
     # One run per ref; a new push to a pull request cancels the superseded run.
     # The "check-" prefix keeps this group distinct from a calling workflow's.
     concurrency:
@@ -69,17 +71,6 @@ jobs:
           key: managed-device-${{ runner.os }}-${{ hashFiles('scripts/android-sdk.sh', 'app/build.gradle.kts', 'gradle/libs.versions.toml') }}
       # The owner accepted the Android SDK license terms (spec K-19).
       - run: mise run sdk -- --accept-licenses
-      # TEMPORARY, removed before the merge (Phase 2 demonstration): with no
-      # device and no access to /dev/kvm yet, the `e2e` step must fail and
-      # say what is missing, never skip (spec K-18).
-      - name: e2e without KVM fails
-        run: |
-          mkdir -p build
-          status=0
-          mise run check -- e2e > build/e2e-without-kvm.log 2>&1 || status=$?
-          cat build/e2e-without-kvm.log
-          test "$status" -ne 0
-          grep -q 'this step fails rather than skips' build/e2e-without-kvm.log
       # Hardware acceleration for the emulator: the udev rule that gives the
       # runner user /dev/kvm (GitHub changelog, 2024-04-02).
       - name: Enable KVM
