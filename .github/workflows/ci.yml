@@ -27,8 +27,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # `version` pins mise itself; the action checks the download against
+      # mise's signed checksum list.
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
+          version: 2026.12.6
           install: true
           cache: true
       # Caches the Gradle user home (wrapper distribution, dependencies) with
@@ -45,16 +48,45 @@ jobs:
           path: ~/.cache/pnpm/dlx
           key: pnpm-dlx-likec4-${{ hashFiles('mise.toml') }}
           restore-keys: pnpm-dlx-likec4-
-      # The pinned Android SDK and Android CLI; the key changes whenever
-      # scripts/android-sdk.sh changes a pin.
+      # The pinned Android SDK (the emulator and the system image included) and
+      # Android CLI; the key changes whenever scripts/android-sdk.sh changes a
+      # pin.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .android-sdk
             .android-user/bin
           key: android-sdk-${{ runner.os }}-${{ hashFiles('scripts/android-sdk.sh') }}
+      # The Gradle managed device the `e2e` step boots (spec section 12.1): the
+      # AVD and the boot snapshot the plugin makes when it first sets the
+      # device up. Test runs start the emulator read-only, so only that setup
+      # writes here, and the cache is saved only when the job succeeds. No
+      # restore key: an AVD made from other pins (emulator, system image,
+      # device definition, Android Gradle plugin) is never reused.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .android-user/avd/gradle-managed
+          key: managed-device-${{ runner.os }}-${{ hashFiles('scripts/android-sdk.sh', 'app/build.gradle.kts', 'gradle/libs.versions.toml') }}
       # The owner accepted the Android SDK license terms (spec K-19).
       - run: mise run sdk -- --accept-licenses
+      # TEMPORARY, removed before the merge (Phase 2 demonstration): with no
+      # device and no access to /dev/kvm yet, the `e2e` step must fail and
+      # say what is missing, never skip (spec K-18).
+      - name: e2e without KVM fails
+        run: |
+          mkdir -p build
+          status=0
+          mise run check -- e2e > build/e2e-without-kvm.log 2>&1 || status=$?
+          cat build/e2e-without-kvm.log
+          test "$status" -ne 0
+          grep -q 'this step fails rather than skips' build/e2e-without-kvm.log
+      # Hardware acceleration for the emulator: the udev rule that gives the
+      # runner user /dev/kvm (GitHub changelog, 2024-04-02).
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - run: mise run check
       - name: Upload test reports
         if: ${{ !cancelled() }}
@@ -64,6 +96,8 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/test-results/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
           if-no-files-found: ignore
           retention-days: 14
       - name: Upload coverage report
