@@ -4,11 +4,12 @@ Living status doc. Read first, update at every phase boundary. Last updated: 202
 
 ## Current state
 
-- Phase 1 is done: the app builds (`com.infiniteroomlabs.yawta`, one activity that shows the app name), and the gate (`mise run check`) has seven steps -- `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `arch` -- green on the Windows development machine and in CI on Linux. A dirty tree fails the gate.
+- Phase 2 is done: the app builds (`com.infiniteroomlabs.yawta`, one activity that shows the app name), and the gate (`mise run check`) has eight steps -- `fmt`, `lint`, `banned`, `test`, `cover`, `build`, `e2e`, `arch` -- green on the Windows development machine and in CI on Linux. A dirty tree fails the gate. A full local gate takes about two and a half minutes.
+- The `e2e` step runs one instrumented test on the Gradle managed device `api37` (emulator 37.3.10, image `system-images;android-37.0;default;x86_64`), locally through the Windows Hypervisor Platform and in CI through KVM. It fails when no test ran. It uses a device `adb` lists only when that device is an emulator without the app installed, or when `E2E_DEVICE_SERIAL` names it, because a connected run removes the app and its data from the device afterwards.
 - Toolchain, pinned: Temurin 25 (`mise.toml`), Gradle 9.9.3 (wrapper), Android Gradle plugin 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Robolectric 4.18.1, Kover 0.9.11, ktlint 1.8.0, detekt 1.23.8 as its CLI (`gradle/libs.versions.toml`), platform API 37 and Build Tools 37.0.0 (`scripts/android-sdk.sh`). `mise install` plus `mise run sdk -- --accept-licenses` is the whole setup.
 - The merged manifest requests no platform permission, keeps androidx.core's own signature permission, and exports only the launcher activity; the `build` step checks all three.
 - The repository is `InfiniteRoomLabs/yawta`. No ruleset exists yet; `main` takes direct pushes through Phase 2 (K-17).
-- `<gate-steps>` (in `TESTING.md`) is the only template placeholder left; Phase 2 fills it once the `e2e` step exists.
+- No template placeholder is left; Phase 2 filled `<gate-steps>` in `TESTING.md`.
 - Tooling on the development machine: `mise`, `adb`, and an Android emulator image with hardware acceleration are present. `mise run redact` is wired through a gitignored `mise.local.toml`.
 - The release signing key exists (created by the owner on 2026-12-10, ahead of Phase 3): the `release` environment holds the four `YAWTA_*` signing secrets and the repository variable `YAWTA_CERT_SHA256` is set. It is the organization's one Android release key (spec 12.5, STATE AS OF callout). Phase 3 confirms the names with `gh secret list --env release` instead of parking for the key.
 - Every commit by the owner carries a GitHub no-reply address. New commits get it from a repository-level git setting; the earlier ones were rewritten on 2026-12-10 at the owner's request, and `main` and `phase-1/skeleton-and-gate` were force-pushed. Trees, messages, and dates did not change, but 19 of the 23 commit hashes did: the hashes cited in `GOAL.md`, in this file, and in `docs/phases/1/reports/` were updated to the new ones. The Phase 1 merge is `da444c3`. The old hashes still resolve on GitHub through pull requests 1 and 2, which keep their own copies of the old commits.
@@ -21,8 +22,8 @@ A shipped phase is identified by its pull request; the merge commit is the one `
 |---|---|---|---|
 | 0 template-cut | SHIPPED 2026-12-09 | `phase-0/template-cut`, merge `24d0baa` | Template cut, decisions, locked spec, `GOAL.md`, work orders |
 | 1 skeleton-and-gate | SHIPPED 2026-12-09 | `phase-1/skeleton-and-gate`, pull request #2 | Toolchain, Gradle skeleton, seven gate steps, CI. Reports in `docs/phases/1/reports/` |
-| 2 e2e-and-ci | not started | `phase-2/e2e-and-ci` | Instrumented test, `e2e` step, emulator in CI |
-| 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | Attended once (signing key). Rulesets, release workflow, v0.1.0 |
+| 2 e2e-and-ci | SHIPPED 2026-12-10 | `phase-2/e2e-and-ci`, pull request #3 | Instrumented test, `e2e` step on a managed device, KVM in CI. Reports in `docs/phases/2/reports/` |
+| 3 release-and-enforcement | not started | `phase-3/release-and-enforcement` | The signing key exists; parks only if its secrets are missing. Rulesets, release workflow, v0.1.0 |
 | 4 plan-view | not started | `phase-4/plan-view` | v0.2.0 |
 | 5 plan-import | not started | `phase-5/plan-import` | v0.3.0 |
 | 6 tracking | not started | `phase-6/tracking` | v0.4.0 |
@@ -34,14 +35,16 @@ A shipped phase is identified by its pull request; the merge commit is the one `
 
 ## Carried into later phases
 
-Findings of the Phase 1 review gate that were triaged as "not in this phase". Each belongs to the scope of a phase that is already approved; the lead writes them into that phase's goal block when it retargets `GOAL.md`. Sources: `docs/phases/1/reports/security.md` (SEC), `code-review.md` (CR), and the fix-round section of `implementer.md`.
+Findings of the review gates that were triaged as "not in this phase". Each belongs to the scope of a phase that is already approved; the lead writes them into that phase's goal block when it retargets `GOAL.md`. Sources: the reports in `docs/phases/1/reports/` and `docs/phases/2/reports/` (SEC security, CR code review, QA), and the fix rounds. The three Phase 2 rows of the Phase 1 gate were done in Phase 2.
 
 | Into | Item | Source |
 |---|---|---|
-| Phase 2 | Pin the `mise` version the CI job installs | SEC advisory 6 |
-| Phase 2 | `banned` also stops `@SdkSuppress`, `@RequiresDevice`, and `@FlakyTest` without an issue link, and a detekt rule set to `active: false` | CR-6; fix round |
-| Phase 2 | The emulator and system image the SDK script adds are pinned by version; say in the spec whether a digest is available for them | SEC advisory 4 |
-| Phase 3 | Gradle dependency verification (`gradle/verification-metadata.xml`, SHA-256), generated on Gradle 9.9.2 or later | SEC advisory 5 |
+| Phase 3 | Gradle dependency verification (`gradle/verification-metadata.xml`, SHA-256), generated on Gradle 9.9.2 or later; it now also covers the androidx.test runner and UiAutomator, which ships native programs | Phase 1 SEC advisory 5; Phase 2 SEC advisory 8 |
+| Phase 3 | The job that holds the signing secrets restores no cache (Actions, mise, Gradle), installs the SDK fresh from the pins, and is a separate job from the `workflow_call` to the gate: the CI caches are saved after third-party code has run | Phase 2 SEC advisory 2 |
+| Phase 3 | Commit a `mise.lock`; apply the seven-day release-age rule to the mise pin at its next bump; decide in spec section 10 whether Build Tools are fetched and verified by the SDK script, and correct the script header that says a digest "cannot" be compared | Phase 2 SEC advisories 3 and 4; fix round |
+| Phase 3 | A serial named in `E2E_DEVICE_SERIAL` that `adb` does not list fails the `e2e` step with a message | Phase 2 fix round |
+| Phase 4 | Move the System UI dialog precondition of `ColdStartTest` into one shared JUnit rule under `androidTest` when the second device test arrives, and add to `TESTING.md` that a device precondition clicks only by a system resource name, never by text, never a destructive choice | Phase 2 CR finding 5; SEC advisory 6 |
+| Phase 4 | The `e2e` selection rule can pick a managed emulator that is still shutting down after a previous run (a few seconds); wait for it to leave `adb devices`, or recognise it, if back-to-back runs ever fail on it | Phase 2 QA finding 7; fix round |
 | Phase 3 | Release workflow: a signed build with empty signing secrets must fail, not produce an unsigned APK; the signed build runs without the configuration cache and the build cache; no `secrets: inherit` | SEC advisory 7 |
 | Phase 3 | `dependenciesInfo { includeInApk = false }` for the release APK | SEC advisory 12 |
 | Phase 3 | Restrict the `release` environment to `v*` tags before the release workflow reads a secret; it was created without any protection rule | spec 12.5 callout of 2026-12-10 |
@@ -62,10 +65,14 @@ Findings of the Phase 1 review gate that were triaged as "not in this phase". Ea
 - 2026-12-09 (Phase 1): androidx libraries add to the merged manifest. androidx.core's signature permission is kept and allowed; androidx.profileinstaller's exported receiver is removed by a build task (spec section 7).
 - 2026-12-09 (Phase 1): Android Lint's "newer version available" checks are active whether or not the build names them; naming them as informational is what keeps an upstream release from failing the gate (spec section 10).
 - 2026-12-10 (Phase 2 premise): the emulator runner action installs its own unpinned SDK tools and accepts licenses implicitly, so CI runs a Gradle managed device from the gate instead; the system image is `system-images;android-37.0;default;x86_64` (spec section 12.1 callout).
+- 2026-12-10 (Phase 2): a device test task is green with zero tests when a runner filter or an empty source set removes them; the `e2e` step reads the result files and fails unless one reports a test and no skip (spec section 10).
+- 2026-12-10 (Phase 2): `connectedDebugAndroidTest` removes the app, data included, from the device afterwards, and the Android Gradle plugin limits it to the serials in `ANDROID_SERIAL` (spec section 10).
+- 2026-12-10 (Phase 2): an `aosp_atd` image for API 37 does exist; the gate keeps the `default` image because ATD images drop the system UI the later end-to-end cases need (spec section 12.1).
+- 2026-12-10 (Phase 2): the managed device's boot snapshot can hold a "System UI isn't responding" dialog on a slow first boot; the device test presses Wait on it as a precondition (spec section 10).
 
 ## Next action
 
-In a fresh session run `/goal complete everything in @GOAL.md` to ship Phase 2 (e2e-and-ci).
+Run `/goal complete everything in @GOAL.md` to ship Phase 3 (release-and-enforcement).
 
 ## How to resume in a fresh session
 
